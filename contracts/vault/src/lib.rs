@@ -10,9 +10,13 @@ mod sync;
 #[cfg(test)]
 mod test;
 #[cfg(test)]
+mod test_flows;
+#[cfg(test)]
 mod test_sync;
 
-use soroban_sdk::{contract, contractimpl, Address, Env};
+use soroban_sdk::{contract, contractimpl, token, Address, Env};
+
+use events::{Deposited, Withdrawn};
 
 pub use error::VaultError;
 
@@ -24,6 +28,67 @@ impl ClawbackVault {
     /// Fixes the asset's SAC address and the issuer address for the life of the vault.
     pub fn __constructor(env: Env, asset: Address, issuer: Address) {
         storage::init(&env, &asset, &issuer);
+    }
+
+    /// Takes `amount` of the asset from `from` and mints shares fixed to `from`.
+    pub fn deposit(env: Env, from: Address, amount: i128) -> Result<i128, VaultError> {
+        from.require_auth();
+        if amount <= 0 {
+            return Err(VaultError::AmountNotPositive);
+        }
+        storage::extend_instance(&env);
+        sync::sync(&env);
+        let total_shares = storage::total_shares(&env);
+        let recorded = storage::recorded_assets(&env);
+        let shares = math::to_shares_down(amount, total_shares, recorded)?;
+        if shares == 0 {
+            return Err(VaultError::ZeroShares);
+        }
+        let user_shares = storage::shares(&env, &from)
+            .checked_add(shares)
+            .ok_or(VaultError::MathOverflow)?;
+        let new_total_shares = total_shares.checked_add(shares).ok_or(VaultError::MathOverflow)?;
+        let new_recorded = recorded.checked_add(amount).ok_or(VaultError::MathOverflow)?;
+        token::Client::new(&env, &storage::asset(&env)).transfer(
+            &from,
+            env.current_contract_address(),
+            &amount,
+        );
+        storage::set_shares(&env, &from, user_shares);
+        storage::set_total_shares(&env, new_total_shares);
+        storage::set_recorded_assets(&env, new_recorded);
+        Deposited { from, amount, shares }.publish(&env);
+        Ok(shares)
+    }
+
+    /// Burns `shares` of `owner` and pays out their value, rounded down.
+    pub fn withdraw(env: Env, owner: Address, shares: i128) -> Result<i128, VaultError> {
+        owner.require_auth();
+        if shares <= 0 {
+            return Err(VaultError::AmountNotPositive);
+        }
+        storage::extend_instance(&env);
+        sync::sync(&env);
+        let owner_shares = storage::shares(&env, &owner);
+        if shares > owner_shares {
+            return Err(VaultError::InsufficientShares);
+        }
+        let total_shares = storage::total_shares(&env);
+        let recorded = storage::recorded_assets(&env);
+        let amount = math::to_assets_down(shares, total_shares, recorded)?;
+        if amount == 0 {
+            return Err(VaultError::ZeroShares);
+        }
+        storage::set_shares(&env, &owner, owner_shares - shares);
+        storage::set_total_shares(&env, total_shares - shares);
+        storage::set_recorded_assets(&env, recorded - amount);
+        token::Client::new(&env, &storage::asset(&env)).transfer(
+            &env.current_contract_address(),
+            &owner,
+            &amount,
+        );
+        Withdrawn { owner, shares, amount }.publish(&env);
+        Ok(amount)
     }
 
     /// Books any unnamed clawback since the last call. Anyone may call it.
