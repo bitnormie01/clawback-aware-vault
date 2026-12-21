@@ -10,6 +10,8 @@ mod sync;
 #[cfg(test)]
 mod test;
 #[cfg(test)]
+mod test_auth;
+#[cfg(test)]
 mod test_clawback;
 #[cfg(test)]
 mod test_flows;
