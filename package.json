@@ -1,0 +1,10 @@
+{
+  "name": "clawback-aware-vault",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "build:wasm": "stellar contract build --package clawback-vault",
+    "demo": "pnpm build:wasm && pnpm --filter clawback-vault-demo start",
+    "test": "pnpm --filter clawback-vault-demo test"
+  }
+}
