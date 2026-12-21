@@ -10,13 +10,15 @@ mod sync;
 #[cfg(test)]
 mod test;
 #[cfg(test)]
+mod test_clawback;
+#[cfg(test)]
 mod test_flows;
 #[cfg(test)]
 mod test_sync;
 
 use soroban_sdk::{contract, contractimpl, token, Address, Env};
 
-use events::{Deposited, Withdrawn};
+use events::{Deposited, TargetedClawback, Withdrawn};
 
 pub use error::VaultError;
 
@@ -89,6 +91,44 @@ impl ClawbackVault {
         );
         Withdrawn { owner, shares, amount }.publish(&env);
         Ok(amount)
+    }
+
+    /// Issuer-authorised clawback of `amount` asset units (0 = the whole position) from
+    /// `user`'s position: burns from the vault's SAC balance and writes down only
+    /// `user`'s shares. Returns the amount clawed back.
+    pub fn clawback_holder(env: Env, user: Address, amount: i128) -> Result<i128, VaultError> {
+        storage::issuer(&env).require_auth();
+        if amount < 0 {
+            return Err(VaultError::AmountNotPositive);
+        }
+        storage::extend_instance(&env);
+        // an earlier unnamed loss is shared pro-rata before this user is charged
+        sync::sync(&env);
+        let user_shares = storage::shares(&env, &user);
+        let total_shares = storage::total_shares(&env);
+        let recorded = storage::recorded_assets(&env);
+        let position = math::to_assets_down(user_shares, total_shares, recorded)?;
+        if position == 0 {
+            return Err(VaultError::NothingToClaw);
+        }
+        let clawed = if amount == 0 { position } else { amount };
+        if clawed > position {
+            return Err(VaultError::ExceedsPosition);
+        }
+        // rounding the burn up keeps the price per remaining share the same or higher
+        let burn = math::to_shares_up(clawed, total_shares, recorded)?.min(user_shares);
+        token::StellarAssetClient::new(&env, &storage::asset(&env))
+            .clawback(&env.current_contract_address(), &clawed);
+        storage::set_shares(&env, &user, user_shares - burn);
+        storage::set_total_shares(&env, total_shares - burn);
+        storage::set_recorded_assets(&env, recorded - clawed);
+        TargetedClawback {
+            user,
+            amount: clawed,
+            shares_burned: burn,
+        }
+        .publish(&env);
+        Ok(clawed)
     }
 
     /// Books any unnamed clawback since the last call. Anyone may call it.
