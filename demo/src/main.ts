@@ -1,9 +1,11 @@
+import { pathToFileURL } from "node:url";
 import type { Chain } from "./chain.js";
-import type { Config } from "./config.js";
+import { type Config, loadConfig } from "./config.js";
 import { DemoStop, stopFrom } from "./errors.js";
 import { newRecord, writeRecord } from "./record.js";
 import { figuresTable, stepLine } from "./report.js";
 import { runScenario } from "./scenario.js";
+import { createTestnetChain } from "./testnet.js";
 
 /**
  * Runs the scenario, always writes the record, prints the table.
@@ -30,4 +32,9 @@ export async function run(chain: Chain, config: Config, print: (line: string) =>
   print("");
   print(`record: ${config.recordPath}`);
   return code;
+}
+
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const config = loadConfig();
+  process.exitCode = await run(createTestnetChain(config), config);
 }
