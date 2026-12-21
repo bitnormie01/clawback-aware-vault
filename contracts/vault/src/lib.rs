@@ -2,6 +2,7 @@
 //! Clawback-aware vault for one clawback-enabled Stellar asset.
 
 mod error;
+mod math;
 mod storage;
 
 #[cfg(test)]
