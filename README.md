@@ -48,7 +48,7 @@ pnpm demo
 
 - Event: Stellar Hacks: Full Orbit on DoraHacks, December 2026. The event has no official tracks; this is a DeFi project with a nod to stablecoins and dev tooling.
 - Team: [bitnormie01](https://github.com/bitnormie01)
-- Built during the event: the Soroban vault contract, its tests and the testnet demo script in this repository, with AI coding agents.
+- Built during the event: the Soroban vault contract, its tests and the testnet demo script in this repository.
 
 ## Contract addresses
 
@@ -129,7 +129,7 @@ pnpm --filter clawback-vault-demo typecheck
 
 `pnpm demo` deploys a fresh CAV test asset, its SAC and the vault to Stellar testnet on every run, funds its throwaway accounts through friendbot and writes `demo-output/record.json`. Nothing is deployed to mainnet.
 
-**Testnet fees.** When this was written, rent on testnet was far above normal: uploading the WASM cost 1,124 test XLM and deploying the vault 3,713. The first is more than an ordinary transaction's fee field can express, so the driver sends such transactions inside a fee bump. A friendbot account holds 10,000 test XLM; if the price rises past what the issuer holds, the driver merges more friendbot accounts into it. That top-up is covered by an offline test and has not been needed live. A WASM that is already on the network costs almost nothing to upload again.
+**Testnet fees.** When this was written, rent on testnet was far above normal: uploading the WASM cost 1,124 test XLM and deploying the vault 3,713. The first is more than an ordinary transaction's fee field can express, so the driver sends such transactions inside a fee bump. A friendbot account holds 10,000 test XLM; if the price rises past what the issuer holds, the driver merges more friendbot accounts into it. That top-up is covered by an offline test and has not been needed live. A WASM that is already on the network costs almost nothing to upload again: a second run from a fresh clone on the same day paid under 0.01 XLM to [upload](https://stellar.expert/explorer/testnet/tx/0523a62813613b5e1aa2aa1ae90345eb7f999233b2d3424149066278a5929111) and 21 XLM to [deploy](https://stellar.expert/explorer/testnet/tx/3d3e325884c89df22e1812edc468c8233e89bcd8da4dd84f6484661ffb8eac0b), and passed all nine checks ([record](docs/evidence/testnet-record-fresh-clone.json)). The network keeps the uploaded code for 30 days; in the last week a run also pays to extend it, and after that it pays the upload price again.
 
 ## How to run
 
