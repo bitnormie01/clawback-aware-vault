@@ -32,9 +32,10 @@ export class Chain {
   readonly server: rpc.Server;
   readonly horizon: Horizon.Server;
 
-  constructor(network: Network = TESTNET) {
+  /** `server` is replaceable so tests can run without a network. */
+  constructor(network: Network = TESTNET, server: rpc.Server = new rpc.Server(network.rpcUrl)) {
     this.network = network;
-    this.server = new rpc.Server(network.rpcUrl);
+    this.server = server;
     this.horizon = new Horizon.Server(network.horizonUrl);
   }
 
@@ -66,15 +67,20 @@ export class Chain {
    * account; `cosigners` are the sources of operations that name another account.
    * A contract call is simulated first, and an archived entry is restored on the way.
    */
-  async send(signer: Signer, operations: xdr.Operation[], cosigners: Signer[] = []): Promise<Sent> {
+  async send(
+    signer: Signer,
+    operations: xdr.Operation[],
+    cosigners: Signer[] = [],
+    footprint?: xdr.SorobanTransactionData,
+  ): Promise<Sent> {
     const account = await this.server.getAccount(signer.address);
-    let tx = this.build(account, operations);
+    let tx = this.build(account, operations, footprint);
     if (isSorobanTx(tx)) {
       let sim = await this.server.simulateTransaction(tx);
       if (rpc.Api.isSimulationError(sim)) throw explainFailure(sim.error);
       if (rpc.Api.isSimulationRestore(sim)) {
         await this.restore(signer, sim.restorePreamble);
-        tx = this.build(await this.server.getAccount(signer.address), operations);
+        tx = this.build(await this.server.getAccount(signer.address), operations, footprint);
         sim = await this.server.simulateTransaction(tx);
         if (rpc.Api.isSimulationError(sim)) throw explainFailure(sim.error);
       }
@@ -83,8 +89,9 @@ export class Chain {
     return this.submit(tx, [signer, ...cosigners]);
   }
 
-  private build(source: Account, operations: xdr.Operation[]): Transaction {
+  private build(source: Account, operations: xdr.Operation[], footprint?: xdr.SorobanTransactionData): Transaction {
     const builder = new TransactionBuilder(source, { fee: INCLUSION_FEE, networkPassphrase: this.network.passphrase });
+    if (footprint) builder.setSorobanData(footprint);
     for (const operation of operations) builder.addOperation(operation);
     return builder.setTimeout(TIMEOUT_SECONDS).build();
   }

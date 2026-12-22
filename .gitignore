@@ -6,3 +6,4 @@ test_snapshots/
 demo-output/
 onchain.wasm
 .keys/
+.claude/

@@ -6,4 +6,5 @@ export * from "./issuer.js";
 export * from "./network.js";
 export * from "./setup.js";
 export * from "./signer.js";
+export * from "./ttl.js";
 export * from "./vault.js";

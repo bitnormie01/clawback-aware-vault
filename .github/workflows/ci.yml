@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    name: Contract (fmt, clippy, tests, WASM)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Toolchain from rust-toolchain.toml
+        run: rustup show
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - uses: stellar/stellar-cli@v30.0.1
+      - run: stellar contract build --package clawback-vault --locked
+      - name: WASM hash
+        run: |
+          echo "built:    $(sha256sum target/wasm32v1-none/release/clawback_vault.wasm | cut -d' ' -f1)"
+          echo "deployed: $(jq -r .wasmHash deployments/testnet.json)"
+
+  typescript:
+    name: SDK and web app (types, tests, build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
