@@ -1,5 +1,3 @@
-// Upstream interfaces this task relies on (provided by earlier tasks; do not redefine):
-// - export interface ContractEvent { contractId: string; topics: string[]; data: Record<string, string> }
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

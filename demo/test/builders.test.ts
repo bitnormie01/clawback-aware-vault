@@ -1,13 +1,3 @@
-// Upstream interfaces this task relies on (provided by earlier tasks; do not redefine):
-// - pub fn __constructor(env: Env, asset: Address, issuer: Address)
-// - pub fn shares_of(env: Env, user: Address) -> i128
-// - pub fn reconcile(env: Env) -> i128
-// - pub fn assets_of(env: Env, user: Address) -> Result<i128, VaultError>
-// - pub fn total_assets(env: Env) -> i128
-// - pub fn deposit(env: Env, from: Address, amount: i128) -> Result<i128, VaultError>
-// - pub fn withdraw(env: Env, owner: Address, shares: i128) -> Result<i128, VaultError>
-// - pub fn clawback_holder(env: Env, user: Address, amount: i128) -> Result<i128, VaultError>
-// - export const UNITS_PER_TOKEN = 10_000_000n;
 import { Account, Asset, Keypair, Networks, StrKey, scValToNative } from "@stellar/stellar-sdk";
 import { describe, expect, it } from "vitest";
 import {

@@ -1,11 +1,3 @@
-// Upstream interfaces this task relies on (provided by earlier tasks; do not redefine):
-// - export interface Config { rpcUrl: string; horizonUrl: string; passphrase: string; repoRoot: string; wasmPath: string; recordPath: string; pollLimit: number; pollIntervalMs: number }
-// - export interface ContractEvent { contractId: string; topics: string[]; data: Record<string, string> }
-// - export interface TxResult { hash: string; returnValue?: bigint; events: ContractEvent[] }
-// - export type ChainErrorKind = "vault" | "sac" | "tx" | "fund" | "order";
-// - export class ChainError extends Error { readonly kind: ChainErrorKind; readonly code?: number; readonly hash?: string; readonly hint?: string; constructor(init: ChainErrorInit) }
-// - export interface ChainErrorInit { kind: ChainErrorKind; message: string; code?: number; hash?: string; hint?: string }
-// - export function sacErrorHint(code: number): string | undefined
 import {
   Account,
   Address,

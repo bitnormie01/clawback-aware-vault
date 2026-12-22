@@ -1,7 +1,5 @@
 //! Share math with a virtual offset of 1,000 shares and 1 asset unit.
 //! All inputs are non-negative; every step is checked.
-// Upstream interfaces this task relies on (provided by earlier tasks; do not redefine):
-// - pub enum VaultError { AmountNotPositive = 1, ZeroShares = 2, InsufficientShares = 3, NothingToClaw = 4, ExceedsPosition = 5, MathOverflow = 6 }
 
 use crate::error::VaultError;
 

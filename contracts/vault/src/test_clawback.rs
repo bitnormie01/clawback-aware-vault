@@ -1,28 +1,3 @@
-// Upstream interfaces this task relies on (provided by earlier tasks; do not redefine):
-// - pub enum VaultError { AmountNotPositive = 1, ZeroShares = 2, InsufficientShares = 3, NothingToClaw = 4, ExceedsPosition = 5, MathOverflow = 6 }
-// - pub fn extend_instance(env: &Env)
-// - pub fn issuer(env: &Env) -> Address
-// - pub fn total_shares(env: &Env) -> i128
-// - pub fn set_total_shares(env: &Env, value: i128)
-// - pub fn recorded_assets(env: &Env) -> i128
-// - pub fn set_recorded_assets(env: &Env, value: i128)
-// - pub fn shares(env: &Env, user: &Address) -> i128
-// - pub fn set_shares(env: &Env, user: &Address, value: i128)
-// - pub struct Setup { pub env: Env, pub sac: Address, pub issuer: Address, pub vault: Address }
-// - pub fn setup() -> Setup
-// - impl Setup { pub fn client(&self) -> ClawbackVaultClient<'_>; pub fn token(&self) -> token::Client<'_>; pub fn sac_admin(&self) -> token::StellarAssetClient<'_>; pub fn holder(&self, amount: i128) -> Address }
-// - pub fn shares_of(env: Env, user: Address) -> i128
-// - pub fn total_shares(env: Env) -> i128
-// - pub fn to_shares_up(amount: i128, total_shares: i128, total_assets: i128) -> Result<i128, VaultError>
-// - pub fn to_assets_down(shares: i128, total_shares: i128, total_assets: i128) -> Result<i128, VaultError>
-// - pub struct TargetedClawback { #[topic] pub user: Address, pub amount: i128, pub shares_burned: i128 }
-// - pub struct UnattributedLoss { pub amount: i128, pub total_assets_after: i128 }
-// - pub fn sync(env: &Env) -> i128
-// - pub fn reconcile(env: Env) -> i128
-// - pub fn assets_of(env: Env, user: Address) -> Result<i128, VaultError>
-// - pub fn total_assets(env: Env) -> i128
-// - pub fn deposit(env: Env, from: Address, amount: i128) -> Result<i128, VaultError>
-// - pub fn withdraw(env: Env, owner: Address, shares: i128) -> Result<i128, VaultError>
 extern crate std;
 
 use crate::error::VaultError;

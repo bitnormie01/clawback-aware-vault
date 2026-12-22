@@ -101,8 +101,6 @@ Then compare the SHA-256 of `onchain.wasm` (`Get-FileHash` or `sha256sum`) with 
 | `demo/` | the testnet driver (TypeScript) and its tests |
 | `docs/evidence/` | the record of the testnet run |
 
-The other directories hold working notes and tooling from the build. They are not needed to build or run the vault.
-
 ## Security notes
 
 - Unaudited. Testnet only; not for real regulated assets.

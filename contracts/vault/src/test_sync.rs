@@ -1,15 +1,3 @@
-// Upstream interfaces this task relies on (provided by earlier tasks; do not redefine):
-// - pub enum VaultError { AmountNotPositive = 1, ZeroShares = 2, InsufficientShares = 3, NothingToClaw = 4, ExceedsPosition = 5, MathOverflow = 6 }
-// - pub fn extend_instance(env: &Env)
-// - pub fn asset(env: &Env) -> Address
-// - pub fn total_shares(env: &Env) -> i128
-// - pub fn recorded_assets(env: &Env) -> i128
-// - pub fn set_recorded_assets(env: &Env, value: i128)
-// - pub fn shares(env: &Env, user: &Address) -> i128
-// - pub struct Setup { pub env: Env, pub sac: Address, pub issuer: Address, pub vault: Address }
-// - pub fn setup() -> Setup
-// - impl Setup { pub fn client(&self) -> ClawbackVaultClient<'_>; pub fn token(&self) -> token::Client<'_>; pub fn sac_admin(&self) -> token::StellarAssetClient<'_>; pub fn holder(&self, amount: i128) -> Address }
-// - pub fn to_assets_down(shares: i128, total_shares: i128, total_assets: i128) -> Result<i128, VaultError>
 extern crate std;
 
 use crate::events::UnattributedLoss;

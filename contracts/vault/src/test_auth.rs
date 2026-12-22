@@ -1,8 +1,3 @@
-// Upstream interfaces this task relies on (provided by earlier tasks; do not redefine):
-// - pub fn shares_of(env: Env, user: Address) -> i128
-// - pub fn total_assets(env: Env) -> i128
-// - pub fn deposit(env: Env, from: Address, amount: i128) -> Result<i128, VaultError>
-// - pub fn clawback_holder(env: Env, user: Address, amount: i128) -> Result<i128, VaultError>
 extern crate std;
 
 use crate::{ClawbackVault, ClawbackVaultClient};
