@@ -10,6 +10,10 @@ doctest = false
 
 [dependencies]
 soroban-sdk = "=30.0.0"
+# pinned to the commit on soroban-sdk 30; the releases on crates.io are on 28
+stellar-contract-utils = { git = "https://github.com/OpenZeppelin/stellar-contracts", rev = "239b89c85c515e72a8c9f9c29d59a48381e583f3" }
+stellar-tokens = { git = "https://github.com/OpenZeppelin/stellar-contracts", rev = "239b89c85c515e72a8c9f9c29d59a48381e583f3" }
 
 [dev-dependencies]
 soroban-sdk = { version = "=30.0.0", features = ["testutils"] }
+proptest = "1.7"

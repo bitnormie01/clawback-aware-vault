@@ -5,3 +5,4 @@ test_snapshots/
 .env
 demo-output/
 onchain.wasm
+.keys/

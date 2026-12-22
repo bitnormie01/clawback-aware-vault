@@ -3,8 +3,14 @@
   "private": true,
   "packageManager": "pnpm@10.28.0",
   "scripts": {
+    "dev": "pnpm --filter clawback-vault-web dev",
+    "build": "pnpm --filter clawback-vault-web build",
     "build:wasm": "stellar contract build --package clawback-vault",
-    "demo": "pnpm build:wasm && pnpm --filter clawback-vault-demo start",
-    "test": "pnpm --filter clawback-vault-demo test"
+    "demo": "pnpm --filter @clawback-vault/sdk demo",
+    "issuer": "pnpm --filter @clawback-vault/sdk issuer",
+    "deploy:reference": "pnpm build:wasm && pnpm --filter @clawback-vault/sdk deploy:reference",
+    "keep-alive": "pnpm --filter @clawback-vault/sdk keep-alive",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck"
   }
 }
