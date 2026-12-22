@@ -7,3 +7,4 @@ demo-output/
 onchain.wasm
 .keys/
 .claude/
+dist/
