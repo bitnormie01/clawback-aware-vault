@@ -1,169 +1,194 @@
-<!-- readme-schema: R2-contract-protocol v1 + event-overlay -->
 # Clawback-Aware Vault
 
-A Soroban vault where the issuer can claw back one depositor without taking anything from the others.
+A SEP-56 tokenized vault on Stellar where the asset's issuer can claw back **one depositor** without taking anything from the others.
 
-## Demo
+[![Watch the 2-minute demo](docs/demo/thumbnail.png)](docs/demo/clawback-aware-vault-demo.mp4)
 
-[![Watch the demo: a live testnet run](docs/demo/thumbnail.png)](docs/demo/clawback-aware-vault-demo.mp4)
+**[Watch the demo](docs/demo/clawback-aware-vault-demo.mp4)** (2 min 14 s, [captions](docs/demo/clawback-aware-vault-demo.srt); download the file if your browser does not play it). It is the web app running against the reference vault on Testnet, with waiting time cut and a synthetic voice.
 
-**[Watch the demo](docs/demo/clawback-aware-vault-demo.mp4)** (2 min 20 s, [captions](docs/demo/clawback-aware-vault-demo.srt); download the file if your browser does not play it). It replays a real run with the waiting time cut, and the voice is synthetic. From that run: [`clawback_holder(A, 0)`](https://stellar.expert/explorer/testnet/tx/6150d2881a0feb7364403e9422f28ea6337f9a74a4ed2f97e3f10e7d46cbac29), [B withdraws](https://stellar.expert/explorer/testnet/tx/7eba700afb8c97f4976b9801b11250d250b240e26b17e02d5187d02147411faf), [`reconcile`](https://stellar.expert/explorer/testnet/tx/b825fa59f380c105d68ea37c72421d39f50b44c8e298bcaab873ed7d321072c7), [vault contract](https://stellar.expert/explorer/testnet/contract/CC7IVUMUXMHFYFX4OLUUZEJP4AK4B5HENLHZZEYSBY64SRATGEFYXOOS), [full record](docs/evidence/testnet-record-video.json).
+[![CI](https://github.com/bitnormie01/clawback-aware-vault/actions/workflows/ci.yml/badge.svg)](https://github.com/bitnormie01/clawback-aware-vault/actions/workflows/ci.yml)
+[![Testnet end to end](https://github.com/bitnormie01/clawback-aware-vault/actions/workflows/testnet.yml/badge.svg)](https://github.com/bitnormie01/clawback-aware-vault/actions/workflows/testnet.yml)
 
-`pnpm demo` runs the whole story on Stellar testnet with fresh throwaway accounts. It was run on 2026-12-22 with all nine checks passing:
+## Try it
 
-| stage | A shares | A tokens | B shares | B tokens |
-|---|---:|---:|---:|---:|
-| both deposit 1,000 | 10000000000000 | 1000 | 10000000000000 | 1000 |
-| after `clawback_holder(A, 0)` | 0 | 0 | 10000000000000 | 1000 |
-| second round: both deposit 500, then a plain clawback of 200 | 5000000000000 | 400 | 5000000000000 | 400 |
+Needs Node.js 22.12 or later. No Rust, keys, wallet or signup.
 
-Between the last two rows B withdraws the full 1,000. The receipts are under [Contract addresses](#contract-addresses). There is no hosted app; the demo is a command-line run.
+```
+npm install -g pnpm@10.28.0
+git clone https://github.com/bitnormie01/clawback-aware-vault
+cd clawback-aware-vault
+pnpm install
+pnpm dev
+```
+
+Open the address it prints (normally http://localhost:5173) and press **Start a sandbox**. In about half a minute you have three throwaway Testnet accounts (an issuer, Alice and Bob), a test asset and your own vault.
+
+1. As **Alice**, deposit 1,000. As **Bob**, deposit 1,000.
+2. As **Issuer**, pick Alice, review the plan and claw back.
+3. Look at both depositors: Alice is frozen with nothing left, Bob can withdraw all 1,000, and the attribution log says who was charged.
+
+`pnpm demo` runs a longer version of the same story in the terminal and checks each result.
+
+## The problem
+
+Stellar issuers can switch on [clawback](https://developers.stellar.org/docs/tokens/control-asset-access#clawback-enabled-0x8) for an asset. When depositors pool such an asset in a contract, the holder of the tokens is the contract. A clawback then removes tokens from the contract's balance and says nothing about which depositor it was meant for. A plain vault prices its shares from that balance, so **every depositor pays for one account's clawback**.
+
+This has been written about for Stellar:
+
+- A [WhaleHub explainer on PYUSD](https://whalehub.io/blog/pyusd-on-stellar) (updated October 2026) reports that PYUSD's issuer has clawback enabled, and warns that an order against one holder can reduce what a pool or vault holds, affecting every depositor in it.
+- Maintainers of a Soroban incentive pool opened [an issue](https://github.com/Lafiya-xyz/Lafiya-contract/issues/693) (November 2026) asking how to handle a clawback from the pool's balance, including who absorbs the loss.
+
+**What we did not find:** any issuer or vault team asking for this vault. We have not talked to any, and nobody is known to use it.
+
+## Who it is for
+
+- **Vault and protocol teams** that want to accept a clawback-enabled asset without one depositor's case becoming everyone's loss.
+- **Depositors**, who should not pay for another account's clawback.
+- **Issuers** that have to act on one account whose funds sit inside a pool.
+
+It works only if the issuer cooperates, by calling the vault instead of clawing back from it. That cooperation is a business decision that code cannot create.
 
 ## What it does
 
-When depositors pool a clawback-enabled Stellar asset in a vault, the holder of the tokens is the vault contract. A Stellar Asset Contract (SAC) clawback then burns from the vault's balance and says nothing about which depositor it was aimed at, so every depositor shares one person's loss.
-
-This vault adds `clawback_holder(user, amount)`. The asset's issuer calls the vault, the vault claws the tokens back from its own balance through the SAC, and it writes down only that user's shares. The others can still withdraw in full. A clawback that names nobody, such as a plain SAC clawback on the vault, is booked as an on-chain `UnattributedLoss` event and shared pro rata. The idea follows XRPL's [`VaultClawback`](https://xrpl.org/docs/references/protocol/transactions/types/vaultclawback), brought to Soroban.
-
-### Who it is for
-
-- **Vault teams** that want to accept clawback-enabled assets (regulated tokens, some stablecoins) without one depositor's clawback becoming everyone's loss.
-- **Depositors** in such a vault, who should not pay for another account's clawback.
-- **Issuers** who have to act on one account whose funds sit inside a pool.
-
-### What is real, mocked and unfinished
-
-- **Real:** the vault contract, the Stellar asset, its SAC, every transaction in the receipts below.
-- **Scripted:** the asset (`CAV`) is a test asset the demo issues itself, and the issuer's cooperation is part of the script.
-- **The limit that matters:** per-user attribution exists only because the issuer calls the vault. The SAC does not provide it, and the vault cannot work out who a plain SAC clawback was aimed at. No existing issuer is known to call this method.
-- **Mocked in tests only:** the TypeScript tests use an in-memory fake of the chain. The Rust tests use the Soroban test environment.
-- **Not built:** a UI, yield strategies, lending or swap integrations, mainnet deployment, an audit.
-
-## Quickstart
-
-With the tools from [How to run](#how-to-run) installed:
-
-```
-pnpm install
-pnpm demo
-```
-
-## Built at Stellar Hacks: Full Orbit
-
-- Event: Stellar Hacks: Full Orbit on DoraHacks, December 2026. The event has no official tracks; this is a DeFi project with a nod to stablecoins and dev tooling.
-- Team: [bitnormie01](https://github.com/bitnormie01)
-- Built during the event: the Soroban vault contract, its tests and the testnet demo script in this repository.
-
-## Contract addresses
-
-| network | contract | address |
+| action | who signs | effect |
 |---|---|---|
-| testnet | vault | [`CBXPCESWYQJKJLOHTDIS57YQNGPG3GGRZYH5XB3MX6JQKMEPIU22ENM5`](https://stellar.expert/explorer/testnet/contract/CBXPCESWYQJKJLOHTDIS57YQNGPG3GGRZYH5XB3MX6JQKMEPIU22ENM5) |
-| testnet | CAV asset SAC | [`CB3FS2EDWDRZI5VR4LYXHROLA3GYTE4GWPXG67UPTXOPVJ77NPKE3E77`](https://stellar.expert/explorer/testnet/contract/CB3FS2EDWDRZI5VR4LYXHROLA3GYTE4GWPXG67UPTXOPVJ77NPKE3E77) |
+| `deposit` / `mint` / `withdraw` / `redeem` | depositor | the SEP-56 vault operations; shares are a SEP-41 token |
+| `clawback_holder(holder, amount)` | issuer | claws `amount` (0 = everything) out of the vault and burns **only that holder's** shares |
+| `set_frozen(holder, frozen)` | issuer | the holder cannot receive, send, cash or burn shares here |
+| `transfer` / `transfer_from` | holder **and** issuer | moving shares changes who a clawback can reach |
+| `reconcile` | anyone | books a clawback that named nobody |
+| `loss_count` / `losses(start, limit)` | read only | the attribution log |
 
-The vault's on-chain WASM hash is `a47a84b77addf34b4c8424ffd06fc9f53299107daa7791ba63eacf5fa1b4d598`, the same as the 10,099-byte file `stellar contract build` produces from this source (built on Windows).
+**Attribution log.** Every clawback is stored in the contract: time, the named holder or nobody, amount, shares burned, and the totals just before. It can be read at any time, without an indexer and after RPC servers have dropped the events.
 
-Accounts: issuer `GCYWWIQRQQPWIQFP65U3XORWOSMUBFTKH7CD2PSHRPBBUC2JDA2WTINV`, depositor A `GDYUYBKF5QH66J2OZV53RAJFZILBOK3DYK4JF5FGHRCGQ6OY2BOKNV6U`, depositor B `GCVS3SABJEBTNH37W6PNP5U6KDWYJCEW3XHUWU2FVXO3YTHDRTIVPOKJ`.
+**A clawback that names nobody** (a plain asset clawback on the vault) cannot be attributed by anyone. The vault books it as an `UnattributedLoss` and every share loses the same fraction.
 
-### Receipts
+**Who the issuer is.** The vault asks the asset contract for its admin on every call. If the asset's admin moves to a multisig or a governance contract, the vault's powers move with it.
+
+### Why the vault has its own freeze
+
+Freezing the asset (deauthorising a trustline) is not enough on its own. Unless the issuer also set `AUTH_REQUIRED`, a holder whose wallet balance is empty, because it is all in a vault, can **delete the frozen trustline, open a new one that is authorised, and redeem**. We reproduced that on Testnet, then added `set_frozen`, which the holder cannot reset. `pnpm demo` replays the trick and shows it refused: [trustline removed](https://stellar.expert/explorer/testnet/tx/ea90bd64dc4d6892cfc1954e11c018b45e8b3bcf65e413f8d73809d453907ab9), [added back](https://stellar.expert/explorer/testnet/tx/0247dde8c43f57167634fef893cb182a9f8aa87fb46880bf8404a8d4f03dfc0b), and the redeem that follows fails in simulation with error 4.
+
+## Using it
+
+### As an issuer
+
+A holder's funds can be in two places: their own wallet, and their position in a vault. The helper reads both and plans the calls, freeze first.
+
+```
+pnpm issuer status   --holder G... --vault C...
+pnpm issuer clawback --holder G... --vault C... --amount all --dry-run
+```
+
+Without `--dry-run` it signs with the asset admin's key from the `ISSUER_SECRET` environment variable (Testnet only). `--vault` can be repeated, and `--unfreeze` lifts the freeze afterwards. The same logic is `planClawback` and `executeClawback` in [`sdk/src/issuer.ts`](sdk/src/issuer.ts).
+
+### As a vault or app team
+
+The vault follows [SEP-56](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0056.md) (version 0.1.2): the same function names, argument order and `deposit`/`withdraw` events, on top of OpenZeppelin's [`stellar-tokens`](https://github.com/OpenZeppelin/stellar-contracts) vault module. An integrator should know where it is stricter than a plain vault:
+
+- Share transfers need the issuer's signature as well as the holder's.
+- A frozen holder, or one without a trustline for the asset, cannot exit, receive or burn; `max_deposit`, `max_mint`, `max_withdraw` and `max_redeem` return 0 for them.
+- One vault holds one asset, which must be a Stellar Asset Contract.
+
+To make a vault for your own test asset, use **Make one with your wallet** in the app, or `createVault` in [`sdk/src/setup.ts`](sdk/src/setup.ts). The deployed WASM is reused, so no Rust is needed.
+
+### With a browser wallet
+
+**Connect Freighter / Varial** signs with the extension set to Testnet. A wallet can be a depositor (add the trustline, deposit, withdraw) or an issuer of its own asset and vault. This path has **not been tested with an installed extension**: the throwaway-key path is what was run and recorded.
+
+## Testnet deployment
+
+The reference vault is the one in the video and the one the app opens by default.
+
+| what | id |
+|---|---|
+| vault | [`CAI5IPBNSNWXNRY6XXEX3PNZ5G5H2HCKRHJ3GVHIMZXR23LG7WBCUSHV`](https://stellar.expert/explorer/testnet/contract/CAI5IPBNSNWXNRY6XXEX3PNZ5G5H2HCKRHJ3GVHIMZXR23LG7WBCUSHV) |
+| CAV asset contract | [`CBE4RRU662UUDLZ63YN73RUGXJCZHNLFYD7G2LGUJ7EBY4Z4JG3IOZKR`](https://stellar.expert/explorer/testnet/contract/CBE4RRU662UUDLZ63YN73RUGXJCZHNLFYD7G2LGUJ7EBY4Z4JG3IOZKR) |
+| issuer | [`GBL66MGVTZ2H76FWLN2FIXKPDZB3HPQAYGRX6TM52ZGIHC7GJTMFZJHN`](https://stellar.expert/explorer/testnet/account/GBL66MGVTZ2H76FWLN2FIXKPDZB3HPQAYGRX6TM52ZGIHC7GJTMFZJHN) |
+| WASM hash | `2fc5e0818d0aa0439da6500af784e99211d70c6566fc814f5aaefa754eea696d` |
+
+Transactions from the video ([full list](docs/evidence/testnet-video-run.json)):
 
 | what happened | transaction |
 |---|---|
-| issuer enables revocable and clawback, before any balance exists | [`98681480`](https://stellar.expert/explorer/testnet/tx/98681480c3084ac9af409460c99df920118c5858aebf837f4a4c8d1bb315cce0) |
-| vault WASM uploaded | [`ee6c6bc2`](https://stellar.expert/explorer/testnet/tx/ee6c6bc251eef2af35186c9999eec6cf2dd91fc242a682c88bf9f210e9a34703) |
-| vault deployed | [`ff9ec6bb`](https://stellar.expert/explorer/testnet/tx/ff9ec6bbcd7168d912143f91449cc1cd2b0c002ee45c01716696c5c773f7fd37) |
-| A deposits 1,000 | [`d4b10378`](https://stellar.expert/explorer/testnet/tx/d4b10378582a5dc14dbb54e9e94db99de3fdd78c1630c9fc6483fb5fecb9a9f9) |
-| B deposits 1,000 | [`0599fba2`](https://stellar.expert/explorer/testnet/tx/0599fba23d9bb3dd1dfcb2afde380f89c0318f634a9654b9a18136b33928d926) |
-| **`clawback_holder(A, 0)`** | [`da7feb43`](https://stellar.expert/explorer/testnet/tx/da7feb43df66c3e1e32ecec95268e43561fb43f3bda6e2b0471c21ecf647eec0) |
-| **B withdraws the full 1,000** | [`11e998ad`](https://stellar.expert/explorer/testnet/tx/11e998adb587907809faa2599d0a38cdf908b6ccd95e78a182554691ce865ef9) |
-| plain SAC clawback of 200 from the vault | [`9438546c`](https://stellar.expert/explorer/testnet/tx/9438546c22fdbd6e541793ed655fdbdd17b21ced25cf2bb13f63bc621ba25f94) |
-| **`reconcile` books the unattributed loss** | [`23c1b7da`](https://stellar.expert/explorer/testnet/tx/23c1b7da2bf37bdf33d05950cf047bc5e31a34a0d3a84db0425421de59d318b7) |
-| A withdraws 400 | [`98f6dbe0`](https://stellar.expert/explorer/testnet/tx/98f6dbe0d77e3c42fa1c38485b956d7a0c638bfbb532cafdb2f42486936c23a2) |
-| B withdraws 400 | [`5254c1b8`](https://stellar.expert/explorer/testnet/tx/5254c1b88a471ee2e72eb6104c17e8e0ab9dc1022ab98a6b0aae6eb09813f802) |
+| issuer freezes Alice's vault shares | [`10ce42c4`](https://stellar.expert/explorer/testnet/tx/10ce42c4d67666c0f387f7b8cda0953155a1a228675bfd6ebf48e752d54e73a5) |
+| **issuer claws back Alice through the vault** | [`8de07ab2`](https://stellar.expert/explorer/testnet/tx/8de07ab290f0bf4894a41f91d0ceb6f321ac2af005631adedcc4423f74d104f5) |
+| **Bob withdraws his full 1,000** | [`49e64a14`](https://stellar.expert/explorer/testnet/tx/49e64a14c6e9d986f7958fe33c77781d4cc638ee18c797586ae24e56756e86b3) |
+| plain clawback of 200 from the vault | [`942b389f`](https://stellar.expert/explorer/testnet/tx/942b389fb643bd8db75562ba468202a435817407e3ed78f5c117e891ff238a0d) |
+| **`reconcile` books it as unattributed** | [`25843490`](https://stellar.expert/explorer/testnet/tx/25843490dd6ec2c142c58ca8497e103be86507170ee14ef0712806fbf3f1ef15) |
 
-The full run record, with every hash, event and check, is [`docs/evidence/testnet-record.json`](docs/evidence/testnet-record.json). Testnet is reset from time to time, which erases these; run `pnpm demo` again to make new ones.
+The record of one `pnpm demo` run is in [`docs/evidence/testnet-scenario-run.json`](docs/evidence/testnet-scenario-run.json).
 
-To check that the deployed code is this code:
+**Checking the code is the code.** CI builds the contract on Linux and fails if its hash differs from the deployed one. To check yourself (Rust and Stellar CLI needed):
 
 ```
-stellar contract fetch --id CBXPCESWYQJKJLOHTDIS57YQNGPG3GGRZYH5XB3MX6JQKMEPIU22ENM5 --network testnet --out-file onchain.wasm
 stellar contract build --package clawback-vault
+stellar contract fetch --id CAI5IPBNSNWXNRY6XXEX3PNZ5G5H2HCKRHJ3GVHIMZXR23LG7WBCUSHV --network testnet --out-file onchain.wasm
 ```
 
-Then compare the SHA-256 of `onchain.wasm` (`Get-FileHash` or `sha256sum`) with the `Wasm Hash` the build prints.
+Both files should have the SHA-256 above.
+
+**Testnet is temporary.** It is reset from time to time, which erases all of the above, and entries expire without rent. `pnpm keep-alive 120` pays rent on the reference vault from a fresh friendbot account. After a reset, `pnpm deploy:reference` recreates it.
 
 ## How it works
 
-- **Shares.** Deposits mint shares against the vault's recorded assets with a virtual offset of 1,000 shares and 1 asset unit, which blunts first-depositor share inflation. Deposits and withdrawals round in the vault's favour.
-- **Targeted clawback.** `clawback_holder(user, amount)` needs the issuer's authorisation, and an `amount` of 0 means the user's whole position. The vault calls the SAC's `clawback` on its own balance for the resolved amount, burns the matching shares (rounded up, capped at the user's shares) from that user only, and emits `TargetedClawback`.
-- **Unattributed loss.** Before every deposit, withdrawal and clawback, and whenever anyone calls `reconcile`, the vault compares its recorded assets with its live SAC balance. A shortfall is booked once as an `UnattributedLoss` event and lowers the value of every share pro rata.
-- **Views.** `shares_of`, `assets_of`, `total_shares`, `total_assets`, `asset` and `issuer`.
+- **Shares** are minted and redeemed by OpenZeppelin's vault module, with a virtual offset of 1,000 shares against first-depositor inflation. Rounding favours the vault.
+- **Named clawback.** The vault claws from its own balance through the asset contract, which the issuer's one signature authorises, and burns the matching shares from that holder only, rounded up.
+- **Unnamed loss.** Shares are priced from the live balance, so it is shared at once. The vault also remembers its last balance, and books any shortfall before the next deposit, withdrawal or clawback, or on `reconcile`.
+- **Storage.** Calls extend the contract instance to 30 days, and balances, freezes and log entries are extended when touched. The code entry is left out of ordinary calls, because its rent is much higher; anyone can call `extend_ttl` or run `keep-alive`.
 
 | path | contents |
 |---|---|
 | `contracts/vault/` | the contract and its tests |
-| `demo/` | the testnet driver (TypeScript) and its tests |
-| `docs/evidence/` | the record of the testnet run |
+| `sdk/` | TypeScript client, issuer helper, live scenario and command-line tools |
+| `web/` | the issuer and depositor app (React, Vite) |
+| `deployments/`, `docs/` | contract IDs, run records and the demo |
 
-## Security notes
+## Security notes and limits
 
-- Unaudited. Testnet only; not for real regulated assets.
-- The issuer is trusted to call `clawback_holder` for the depositor it means to claw back. The vault cannot check that choice.
-- The `issuer` address is fixed at deployment and should be the asset SAC's admin; otherwise `clawback_holder` cannot complete.
-- A balance is clawbackable only if the issuer had `AUTH_CLAWBACK_ENABLED` set when that balance was created. The demo sets the flags before any balance exists and checks them before going on.
-- An unattributed loss is shared by whoever holds shares when the vault next syncs.
-- Errors: `AmountNotPositive`, `ZeroShares`, `InsufficientShares`, `NothingToClaw`, `ExceedsPosition`, `MathOverflow`. Arithmetic is checked, and release builds keep overflow checks on.
-- The demo generates every keypair in memory for one run and never prints, logs or writes a secret key.
+- **Unaudited. Testnet only.** Do not use it with real assets.
+- The issuer is trusted to name the right account. The vault cannot check that choice.
+- A plain clawback of the vault is still possible, and is shared by whoever holds shares.
+- A holder can withdraw before the issuer freezes them, as with any Stellar balance. Freeze first.
+- Only balances created after the issuer enabled clawback can be clawed back.
+- If clawbacks empty the vault while shares exist, those shares are worth almost nothing and stay outstanding.
+- OpenZeppelin's module is pinned to a commit on their main branch, because their published releases target Soroban SDK 28 and this project uses SDK 30.
+- The sandbox keeps its throwaway keys in the browser's local storage. That is acceptable for Testnet keys and for nothing else.
 
-## Build & test
+## Build and test
+
+The contract needs [rustup](https://rustup.rs) (`rust-toolchain.toml` picks the version) and [Stellar CLI 30.0.1](https://github.com/stellar/stellar-cli/releases/tag/v30.0.1).
 
 ```
-cargo test -p clawback-vault
+cargo test
 stellar contract build --package clawback-vault
-pnpm install
+pnpm typecheck
 pnpm test
-pnpm --filter clawback-vault-demo typecheck
+pnpm build
 ```
 
-25 Rust tests cover the share maths, deposits and withdrawals, targeted and unattributed clawbacks and the authorisation tree. 53 TypeScript tests cover the testnet driver offline.
-
-## Deploy
-
-`pnpm demo` deploys a fresh CAV test asset, its SAC and the vault to Stellar testnet on every run, funds its throwaway accounts through friendbot and writes `demo-output/record.json`. Nothing is deployed to mainnet.
-
-**Testnet fees.** When this was written, rent on testnet was far above normal: uploading the WASM cost 1,124 test XLM and deploying the vault 3,713. The first is more than an ordinary transaction's fee field can express, so the driver sends such transactions inside a fee bump. A friendbot account holds 10,000 test XLM; if the price rises past what the issuer holds, the driver merges more friendbot accounts into it. That top-up is covered by an offline test and has not been needed live. A WASM that is already on the network costs almost nothing to upload again: a second run from a fresh clone on the same day paid under 0.01 XLM to [upload](https://stellar.expert/explorer/testnet/tx/0523a62813613b5e1aa2aa1ae90345eb7f999233b2d3424149066278a5929111) and 21 XLM to [deploy](https://stellar.expert/explorer/testnet/tx/3d3e325884c89df22e1812edc468c8233e89bcd8da4dd84f6484661ffb8eac0b), and passed all nine checks ([record](docs/evidence/testnet-record-fresh-clone.json)). The network keeps the uploaded code for 30 days; in the last week a run also pays to extend it, and after that it pays the upload price again.
+- **33 contract tests**, including a property test that runs random sequences of deposits, withdrawals, transfers and both kinds of clawback and checks the share accounting after every step.
+- **29 TypeScript tests** for the SDK and the app's logic.
+- **A live test:** `pnpm demo` on Testnet, also run by the [Testnet workflow](.github/workflows/testnet.yml) on every push.
 
 ## How to run
 
-You need internet access to Stellar testnet. No keys, wallet or signup.
+The demo and the app need only Node.js 22.12 or later and pnpm:
 
-1. Install:
-   - [Rust with rustup](https://rustup.rs). `rust-toolchain.toml` selects 1.97.0 and adds the `wasm32v1-none` target.
-   - Stellar CLI 30.0.1: a [release download](https://github.com/stellar/stellar-cli/releases/tag/v30.0.1), or `cargo install --locked stellar-cli --version 30.0.1`.
-   - Node.js 22.12 or later, then pnpm: `npm install -g pnpm@10.28.0`.
-2. Clone the repository and, at its root, run `pnpm install`. A warning that the `esbuild` build script was ignored is harmless.
-3. Run `pnpm demo`.
+1. `pnpm install`
+2. `pnpm demo` for the terminal run, or `pnpm dev` for the app.
 
-It builds the WASM, runs the scenario on testnet (a few minutes), prints a link for each transaction and a table of both depositors' positions, and exits with code 0 when all nine checks pass.
+No environment variables are needed. `ISSUER_SECRET` is read only by `pnpm issuer clawback`.
 
-Environment variables, all optional (names and purposes only):
+**Hosting.** `pnpm build` writes a static site to `web/dist`, which any static host can serve; it talks to public Testnet endpoints and has no server of its own. No hosted copy exists yet.
 
-| name | purpose |
-|---|---|
-| `STELLAR_RPC_URL` | Soroban RPC endpoint; defaults to testnet |
-| `STELLAR_HORIZON_URL` | Horizon endpoint; defaults to testnet |
-| `STELLAR_NETWORK_PASSPHRASE` | must be the testnet passphrase; any other value is refused |
-| `WASM_PATH` | the vault wasm, relative to the repository root |
-| `RECORD_PATH` | where the run record is written, relative to the repository root |
-| `POLL_LIMIT` | how many times to poll for a transaction, once a second |
+## Built at Stellar Hacks: Full Orbit
 
-No secret is read from the environment.
+- Event: Stellar Hacks: Full Orbit on DoraHacks, December 2026.
+- Team: [bitnormie01](https://github.com/bitnormie01)
+- Built during the event: everything in this repository apart from its dependencies.
 
-## Roadmap
-
-- A small issuer-side helper that routes clawbacks of vault deposits through `clawback_holder`.
-- A review of how this composes with existing Stellar vault and RWA libraries.
-- An audit before any use with real assets.
+The idea follows XRPL's [`VaultClawback`](https://xrpl.org/docs/references/protocol/transactions/types/vaultclawback), brought to Soroban.
 
 ## License
 

@@ -1,0 +1,138 @@
+{
+  "startedAt": "2026-12-22T20:12:34.931Z",
+  "wasmHash": "2fc5e0818d0aa0439da6500af784e99211d70c6566fc814f5aaefa754eea696d",
+  "steps": [
+    {
+      "label": "Three throwaway accounts funded by friendbot"
+    },
+    {
+      "label": "Issuer can freeze and claw back",
+      "hash": "dc781d28a4b755de590cb5637517867a4500d032710b3c7afac378f317845f33"
+    },
+    {
+      "label": "Asset contract for CAV deployed",
+      "hash": "8165ec04ef9dd2d9ccde27d9051047f4988f7b86e9986f4ab63e8efb7565429f"
+    },
+    {
+      "label": "Vault deployed",
+      "hash": "960c671dea75a988bd634c0f22d061675bf805d5f2c2f0b95b0b653155d76bb9"
+    },
+    {
+      "label": "Alice and Bob each hold 1,000 CAV",
+      "hash": "4a77f0a4740b46208f0cc375a2549ab2d8aca7386ac0fc24aedf3eac19b1774c"
+    },
+    {
+      "label": "Alice deposits 1,000",
+      "hash": "4e7c720f4d4e86ab12eae72bd6b1d572b9a4046701365de1d4485ac3c1426dac"
+    },
+    {
+      "label": "Bob deposits 1,000",
+      "hash": "7eb7e4504ba25cb0e0aa0b0734c23b2c1cfcb77844fc98c6a800284c5246ef1a"
+    },
+    {
+      "label": "Issuer freezes Alice in the vault",
+      "hash": "68d1c21462a68fe86055114da3db23625a5655f8959a4f02c84fcfd1e4c2a6c5"
+    },
+    {
+      "label": "Issuer freezes Alice's asset balance",
+      "hash": "63f4367e7ff94bcd72e6354f6815212e9b2a8d0e267d12a372c87765643e8249"
+    },
+    {
+      "label": "Alice removes her trustline",
+      "hash": "ea90bd64dc4d6892cfc1954e11c018b45e8b3bcf65e413f8d73809d453907ab9"
+    },
+    {
+      "label": "Alice adds it back, no longer frozen on the asset",
+      "hash": "0247dde8c43f57167634fef893cb182a9f8aa87fb46880bf8404a8d4f03dfc0b"
+    },
+    {
+      "label": "Claw back its vault position",
+      "hash": "9f2be1119a3de6c758254d200c5ca060428d0b90bd363df6bdba9754a02ac773"
+    },
+    {
+      "label": "Bob withdraws everything",
+      "hash": "3bf2457dca64919544b34b33f854a5e5d7ecd9054a79da0cc1b3dad216b92277"
+    },
+    {
+      "label": "Bob deposits 500",
+      "hash": "957ca4af48225da2ff967ec04c19d16cc87352435f9acd954ba1d4a2af85d4bc"
+    },
+    {
+      "label": "Issuer unfreezes Alice",
+      "hash": "b1c78e87cfedf3be523503e9adc90a7c8c93129f7edf861efd697e7b8bbe3cc8"
+    },
+    {
+      "label": "Issuer pays Alice 500",
+      "hash": "b39cf245e39df1fdcc1acae62a7353c24170ac34e27bc2d37d1c9414db5b945c"
+    },
+    {
+      "label": "Alice deposits 500",
+      "hash": "12fb363c57b7c2d2ee7dea66b45e93611cefa553638f998c0609be4874bda7a5"
+    },
+    {
+      "label": "Plain clawback of 200 from the vault",
+      "hash": "64c48347c796fae539f001a9da6c80c5b8d14736a69b23b282323dc30d86b833"
+    },
+    {
+      "label": "Anyone calls reconcile",
+      "hash": "2de7b8572e3291b58032326005939405b214992fd552dbe17950f0e044dad6fc"
+    }
+  ],
+  "checks": [
+    {
+      "name": "Alice still cannot redeem, even to Bob",
+      "expected": "refused with error 4",
+      "actual": "refused with error 4",
+      "pass": true
+    },
+    {
+      "name": "Alice's shares after the named clawback",
+      "expected": "0",
+      "actual": "0",
+      "pass": true
+    },
+    {
+      "name": "Bob's position after the named clawback",
+      "expected": "10000000000",
+      "actual": "10000000000",
+      "pass": true
+    },
+    {
+      "name": "Bob's wallet",
+      "expected": "10000000000",
+      "actual": "10000000000",
+      "pass": true
+    },
+    {
+      "name": "reconcile books",
+      "expected": "2000000000",
+      "actual": "2000000000",
+      "pass": true
+    },
+    {
+      "name": "Alice's position after the unnamed loss",
+      "expected": "4000000000",
+      "actual": "4000000000",
+      "pass": true
+    },
+    {
+      "name": "Bob's position after the unnamed loss",
+      "expected": "4000000000",
+      "actual": "4000000000",
+      "pass": true
+    },
+    {
+      "name": "the loss log names Alice, then nobody",
+      "expected": "GDYAYAXQM4XKYLWAMFC5UW3O355HIKDDEOVQG7YCLCXARYIQQDF2YQ5P 10000000000, nobody 2000000000",
+      "actual": "GDYAYAXQM4XKYLWAMFC5UW3O355HIKDDEOVQG7YCLCXARYIQQDF2YQ5P 10000000000, nobody 2000000000",
+      "pass": true
+    }
+  ],
+  "vault": "CDJ335GEDORU3ODYXQWROOTGFJLRQRN4O6IXCX6QADC6QWTPD7L74JAC",
+  "asset": "CDNDWIQL66CDO7J6VVQJEYSXMGM65XYVJUPKGWZYHHA7NXRBEQ3VAKZC",
+  "accounts": {
+    "issuer": "GCEOSJTXC2BB6HTL6EEAJD4A2N2QTESFGUFHQU35IJDPJNMKBNYMVUF2",
+    "alice": "GDYAYAXQM4XKYLWAMFC5UW3O355HIKDDEOVQG7YCLCXARYIQQDF2YQ5P",
+    "bob": "GCMQIQ256HXOFGW374BHHGAGVW4WKX73RL3W3KORISSXOEQNRK7SK6U7"
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "what": "Transactions sent by the web app while recording docs/demo/clawback-aware-vault-demo.mp4",
+  "deployment": {
+    "network": "testnet",
+    "wasmHash": "2fc5e0818d0aa0439da6500af784e99211d70c6566fc814f5aaefa754eea696d",
+    "uploadTx": "dd39d5adfb19f3cd66cf3350098da16e19b9d7bc194dabaec3f231b008e8a6a8",
+    "vault": "CAI5IPBNSNWXNRY6XXEX3PNZ5G5H2HCKRHJ3GVHIMZXR23LG7WBCUSHV",
+    "asset": "CBE4RRU662UUDLZ63YN73RUGXJCZHNLFYD7G2LGUJ7EBY4Z4JG3IOZKR",
+    "assetCode": "CAV",
+    "issuer": "GBL66MGVTZ2H76FWLN2FIXKPDZB3HPQAYGRX6TM52ZGIHC7GJTMFZJHN",
+    "alice": "GAEFNUCNYS6X7RV7LOSPEP2CMMM4ZZNORHKLVQZT53TPZT6ZTTH7HLE6",
+    "bob": "GDP3XQRIDY2BL4DOG4T7YIOSHHR6CW3JU6WJUEJFAAOT35SMYQKAWLRH"
+  },
+  "steps": [
+    {
+      "label": "Alice: deposit",
+      "hash": "92ad97703220d38f2bb2b61573874ce792957e335f5eef60e1376e7430d31845"
+    },
+    {
+      "label": "Bob: deposit",
+      "hash": "602eb9510614b0aacdebbc814db31fe8dfb4a4ad96fd2df2c4bc602e8779791b"
+    },
+    {
+      "label": "Issuer: freeze its vault shares (Alice)",
+      "hash": "10ce42c4d67666c0f387f7b8cda0953155a1a228675bfd6ebf48e752d54e73a5"
+    },
+    {
+      "label": "Issuer: freeze its asset balance (Alice)",
+      "hash": "1fa6b9865ff9ae2e573b887bd920b9dbf48756f7ab40d4932d633d9ea5f92e72"
+    },
+    {
+      "label": "Issuer: claw back its vault position (Alice)",
+      "hash": "8de07ab290f0bf4894a41f91d0ceb6f321ac2af005631adedcc4423f74d104f5"
+    },
+    {
+      "label": "Bob: withdraw",
+      "hash": "49e64a14c6e9d986f7958fe33c77781d4cc638ee18c797586ae24e56756e86b3"
+    },
+    {
+      "label": "Issuer: unfreeze its vault shares (Alice)",
+      "hash": "12e86895ba79035eeed739c56f247d1c16f26f71d4712c5b80b3c2dcf577e966"
+    },
+    {
+      "label": "Issuer: unfreeze its asset balance (Alice)",
+      "hash": "f5e351264b5b1d16593e7755a75f2ce211b13c1c79d2ea991378b7b4946f14a6"
+    },
+    {
+      "label": "Issuer: issue 500 CAV to Alice",
+      "hash": "569b35919ad0a429a7f85850552c11c6f5c38df7ecfdc6db6539fcef5a78b234"
+    },
+    {
+      "label": "Alice: deposit",
+      "hash": "9e54d76121ecce20e79986f06ca47d9665a41561ad89955455b60c784d281774"
+    },
+    {
+      "label": "Bob: deposit",
+      "hash": "15d84cbf707ae600b5369dd93a515a42a0e56e7cf816f7802c74f696b6e8a69c"
+    },
+    {
+      "label": "Issuer: plain clawback of the vault",
+      "hash": "942b389fb643bd8db75562ba468202a435817407e3ed78f5c117e891ff238a0d"
+    },
+    {
+      "label": "Issuer: book losses",
+      "hash": "25843490dd6ec2c142c58ca8497e103be86507170ee14ef0712806fbf3f1ef15"
+    }
+  ]
+}

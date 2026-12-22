@@ -1,43 +1,51 @@
 1
-00:00:00,350 --> 00:00:11,165
-This is Clawback-Aware Vault, a Soroban contract on Stellar. It answers one question. When an issuer claws back one depositor from a shared vault, who else loses money?
+00:00:00,300 --> 00:00:09,835
+When depositors pool a regulated token in a vault, the vault holds it. So when the issuer claws back one person's tokens, everyone in the pool pays.
 
 2
-00:00:12,070 --> 00:00:28,969
-In a pooled vault, the vault contract holds every token. A plain clawback takes from the vault's balance and names nobody, so every depositor shares one person's loss. This vault adds an issuer-only method that names the depositor, and writes down only their shares.
+00:00:12,690 --> 00:00:20,401
+This is the Clawback-Aware Vault, running on Stellar testnet. The issuer, Alice and Bob each sign with their own throwaway key.
 
 3
-00:00:29,870 --> 00:00:44,541
-Here is that method. The issuer must authorise it. The vault first books any earlier unexplained loss. Then it claws the amount back from its own balance, and burns shares from that one user. An amount of zero means their whole position.
+00:00:22,530 --> 00:00:26,773
+Alice deposits one thousand test tokens and receives vault shares.
 
 4
-00:00:45,440 --> 00:01:04,345
-This is a real run on Stellar testnet, from a fresh clone, with the waiting cut out. One command, P N P M demo. It creates throwaway accounts, issues a test asset with clawback turned on, deploys the vault, and takes a thousand units each from depositors A and B. Then the issuer targets A.
+00:00:27,680 --> 00:00:29,879
+Bob deposits one thousand too.
 
 5
-00:01:05,250 --> 00:01:16,182
-B withdraws all one thousand. A second round follows, with a plain clawback of two hundred that names nobody. The run exits cleanly, with all nine checks passing.
+00:00:32,840 --> 00:00:44,007
+Now the issuer has to claw back Alice. The helper checks her wallet and her vault position, then plans the calls: freeze her vault shares and her trustline, then claw back through the vault.
 
 6
-00:01:17,080 --> 00:01:28,204
-Here is the same run on Stellar Expert. The issuer calls clawback holder on A, with amount zero. It returns ten billion base units, which is one thousand tokens.
+00:00:48,210 --> 00:00:52,156
+The vault burns only Alice's shares, and records who was charged.
 
 7
-00:01:29,080 --> 00:01:34,168
-Then B withdraws everything, and receives the full one thousand. B lost nothing.
+00:00:53,790 --> 00:01:00,307
+This log lives in the contract. Bob lost nothing. A plain clawback would have taken half from each of them.
 
 8
-00:01:35,070 --> 00:01:45,332
-In the second round, the issuer took two hundred straight from the vault. Reconcile books it on chain as an unattributed loss, and both depositors end with four hundred.
+00:01:03,200 --> 00:01:13,200
+Alice sees that she is frozen. The vault keeps its own freeze, because on Stellar a holder can shed a trustline freeze by deleting an empty trustline and reopening it.
 
 9
-00:01:46,240 --> 00:01:51,189
-This is the deployed contract. Its code hash matches the one this source builds.
+00:01:16,870 --> 00:01:20,860
+Bob still has his full position, and withdraws all one thousand.
 
 10
-00:01:52,090 --> 00:02:13,739
-What is real, and what is not. The contract and the transactions are real, on testnet. The asset is a test asset the demo issues itself, and the issuer's cooperation is scripted. Attribution only works if the issuer calls the vault. The TypeScript tests use a mock chain. There is no user interface, no audit, and nothing on mainnet.
+00:01:24,030 --> 00:01:31,186
+And if the issuer skips the vault and claws the pool directly? Alice is unfrozen, and both put five hundred back in.
 
 11
-00:02:14,640 --> 00:02:18,287
-Clone it, run the demo, and check every transaction yourself.
+00:01:38,450 --> 00:01:45,905
+A plain clawback of two hundred names nobody. The vault logs it, and both depositors lose the same twenty percent.
+
+12
+00:01:49,830 --> 00:01:55,313
+Each step is a real testnet transaction. Here is the named clawback on Stellar Expert.
+
+13
+00:01:57,110 --> 00:02:06,081
+It is unaudited, testnet only, and it needs the issuer to cooperate. The code, tests and contract addresses are in the repository.
