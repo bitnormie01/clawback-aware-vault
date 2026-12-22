@@ -12,7 +12,7 @@ pub enum VaultError {
     NothingToClaw = 2,
     /// `clawback_holder` amount above the holder's position.
     ExceedsPosition = 3,
-    /// The asset does not authorise this address: the issuer froze it, or it has no
+    /// The issuer froze this address, in the vault or on the asset, or it has no
     /// trustline. It cannot receive, send or cash out shares.
     HolderNotAuthorized = 4,
 }

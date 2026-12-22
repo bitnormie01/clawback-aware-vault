@@ -133,3 +133,11 @@ fn a_new_asset_admin_takes_over_the_vault_powers() {
         multisig
     );
 }
+
+#[test]
+fn freezing_needs_the_issuer() {
+    let s = signed();
+    let c = ClawbackVaultClient::new(&s.env, &s.vault);
+    assert!(c.try_set_frozen(&s.a, &true).is_err());
+    assert!(!c.is_frozen(&s.a));
+}

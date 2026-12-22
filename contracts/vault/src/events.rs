@@ -12,6 +12,13 @@ pub struct TargetedClawback {
 }
 
 #[contractevent]
+pub struct FreezeSet {
+    #[topic]
+    pub holder: Address,
+    pub frozen: bool,
+}
+
+#[contractevent]
 pub struct UnattributedLoss {
     pub amount: i128,
     pub total_assets_after: i128,

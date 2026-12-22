@@ -41,8 +41,8 @@ describe("vault calls", () => {
 
   it("lists the ledger entries a vault needs", () => {
     const keys = vaultKeys({ id: vault, sac: vault, wasmHash: "ab".repeat(32), holders: [alice, "junk"], losses: 2 });
-    // code, two instances, supply, one valid holder, two log entries
-    expect(keys.map((k) => k.type)).toEqual(["contractCode", ...Array(6).fill("contractData")]);
+    // code, two instances, supply, one valid holder (balance, freeze), two log entries
+    expect(keys.map((k) => k.type)).toEqual(["contractCode", ...Array(7).fill("contractData")]);
   });
 
   it("decodes a hex hash", () => {

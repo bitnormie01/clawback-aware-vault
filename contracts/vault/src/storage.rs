@@ -1,7 +1,7 @@
 //! Keys and lifetimes of the vault's own storage. Share balances, the supply and the
 //! asset address are stored by the OpenZeppelin token and vault modules.
 
-use soroban_sdk::{Env, contracttype};
+use soroban_sdk::{Address, Env, contracttype};
 
 const DAY_IN_LEDGERS: u32 = 17_280;
 /// What entries are extended to.
@@ -18,6 +18,8 @@ pub enum DataKey {
     LossCount,
     /// One entry of the loss log, numbered from 0.
     Loss(u32),
+    /// Present while the issuer has frozen this holder in the vault.
+    Frozen(Address),
 }
 
 /// Extends the contract instance. The code entry is left to `extend_ttl`: its rent

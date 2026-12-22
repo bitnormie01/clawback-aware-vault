@@ -9,19 +9,21 @@ import type { Chain } from "./client.js";
 import { VaultError } from "./errors.js";
 import type { Progress } from "./setup.js";
 import type { Signer } from "./signer.js";
-import { clawbackHolderOp, readPosition, type VaultInfo } from "./vault.js";
+import { clawbackHolderOp, readPosition, setFrozenOp, type VaultInfo } from "./vault.js";
 
 export interface Holdings {
   wallet: bigint;
+  /** Without one there is no asset balance to freeze. */
+  trustline: boolean;
   /** The holder's position in each vault, in asset units. */
   vaults: { vault: string; value: bigint }[];
 }
 
 export type PlanStep =
-  | { kind: "freeze" }
+  | { kind: "freeze" | "unfreeze"; vault: string }
+  | { kind: "freeze-asset" | "unfreeze-asset" }
   | { kind: "wallet"; amount: bigint }
-  | { kind: "vault"; vault: string; amount: bigint; whole: boolean }
-  | { kind: "unfreeze" };
+  | { kind: "vault"; vault: string; amount: bigint; whole: boolean };
 
 export interface ClawbackPlan {
   holder: string;
@@ -39,6 +41,16 @@ export interface PlanOptions {
   unfreeze?: boolean;
 }
 
+/**
+ * A freeze is two different locks. Each vault keeps its own, which the holder cannot
+ * clear; the asset's covers the wallet balance.
+ */
+export function freezeSteps(holdings: Holdings, freeze: boolean): PlanStep[] {
+  const vaults: PlanStep[] = holdings.vaults.map(({ vault }) => ({ kind: freeze ? "freeze" : "unfreeze", vault }));
+  if (!holdings.trustline) return vaults;
+  return [...vaults, { kind: freeze ? "freeze-asset" : "unfreeze-asset" }];
+}
+
 /** Takes from the holder's own balance first, then from vaults in the order given. */
 export function planClawback(
   holder: string,
@@ -53,7 +65,7 @@ export function planClawback(
   const shortfall = wanted > held ? wanted - held : 0n;
   wanted -= shortfall;
 
-  const steps: PlanStep[] = options.freeze === false ? [] : [{ kind: "freeze" }];
+  const steps: PlanStep[] = options.freeze === false ? [] : freezeSteps(holdings, true);
   const fromWallet = wanted < holdings.wallet ? wanted : holdings.wallet;
   if (fromWallet > 0n) steps.push({ kind: "wallet", amount: fromWallet });
   let left = wanted - fromWallet;
@@ -63,7 +75,7 @@ export function planClawback(
     steps.push({ kind: "vault", vault, amount: take, whole: take === value });
     left -= take;
   }
-  if (options.unfreeze) steps.push({ kind: "unfreeze" });
+  if (options.unfreeze) steps.push(...freezeSteps(holdings, false));
   return { holder, total: wanted, shortfall, steps };
 }
 
@@ -79,6 +91,7 @@ export async function readHoldings(chain: Chain, vaults: VaultInfo[], holder: st
   const positions = await Promise.all(vaults.map((vault) => readPosition(chain, vault, holder)));
   return {
     wallet: positions[0].wallet,
+    trustline: positions[0].trustline,
     vaults: positions.map((p, i) => ({ vault: vaults[i].id, value: p.value })),
   };
 }
@@ -93,29 +106,39 @@ export async function executeClawback(
 ): Promise<string[]> {
   const hashes: string[] = [];
   for (const step of plan.steps) {
-    const operation = {
-      freeze: () => setAuthorizedOp(sac, plan.holder, false),
-      unfreeze: () => setAuthorizedOp(sac, plan.holder, true),
-      wallet: () => sacClawbackOp(sac, plan.holder, (step as { amount: bigint }).amount),
-      // 0 asks the vault for the whole position, so a price change cannot leave dust
-      vault: () => {
-        const { vault, amount, whole } = step as Extract<PlanStep, { kind: "vault" }>;
-        return clawbackHolderOp(vault, plan.holder, whole ? 0n : amount);
-      },
-    }[step.kind]();
-    const { hash } = await chain.send(admin, [operation]);
+    const { hash } = await chain.send(admin, [stepOperation(step, sac, plan.holder)]);
     hashes.push(hash);
     progress({ label: describeStep(step), hash });
   }
   return hashes;
 }
 
+function stepOperation(step: PlanStep, sac: string, holder: string) {
+  switch (step.kind) {
+    case "freeze":
+    case "unfreeze":
+      return setFrozenOp(step.vault, holder, step.kind === "freeze");
+    case "freeze-asset":
+    case "unfreeze-asset":
+      return setAuthorizedOp(sac, holder, step.kind === "unfreeze-asset");
+    case "wallet":
+      return sacClawbackOp(sac, holder, step.amount);
+    case "vault":
+      // 0 asks the vault for the whole position, so a price change cannot leave dust
+      return clawbackHolderOp(step.vault, holder, step.whole ? 0n : step.amount);
+  }
+}
+
 export function describeStep(step: PlanStep): string {
   switch (step.kind) {
     case "freeze":
-      return "Freeze the account";
+      return "Freeze its vault shares";
     case "unfreeze":
-      return "Unfreeze the account";
+      return "Unfreeze its vault shares";
+    case "freeze-asset":
+      return "Freeze its asset balance";
+    case "unfreeze-asset":
+      return "Unfreeze its asset balance";
     case "wallet":
       return "Claw back from its wallet";
     case "vault":

@@ -1,11 +1,12 @@
 /** The whole story on a fresh sandbox, checking each claim the README makes. */
-import { payOp, sacClawbackOp, setAuthorizedOp } from "./asset.js";
+import { Operation } from "@stellar/stellar-sdk";
+import { payOp, sacClawbackOp, setAuthorizedOp, trustOp } from "./asset.js";
 import type { Chain, Sent } from "./client.js";
 import { HOLDER_NOT_AUTHORIZED, VaultError } from "./errors.js";
 import { executeClawback, planClawback, readHoldings } from "./issuer.js";
 import { createSandbox, type Step } from "./setup.js";
 import { keypairSigner } from "./signer.js";
-import { depositOp, readLosses, readPosition, readVault, reconcileOp, redeemOp } from "./vault.js";
+import { depositOp, readLosses, readPosition, readVault, reconcileOp, redeemOp, setFrozenOp } from "./vault.js";
 
 const TOKENS = 10_000_000n;
 
@@ -53,13 +54,17 @@ export async function runScenario(chain: Chain, wasmHash: string, log: (line: st
   sent("Alice deposits 1,000", await chain.send(alice, [depositOp(vault.id, alice.address, 1_000n * TOKENS)]));
   sent("Bob deposits 1,000", await chain.send(bob, [depositOp(vault.id, bob.address, 1_000n * TOKENS)]));
 
-  sent("Issuer freezes Alice", await chain.send(issuer, [setAuthorizedOp(vault.sac, alice.address, false)]));
+  sent("Issuer freezes Alice in the vault", await chain.send(issuer, [setFrozenOp(vault.id, alice.address, true)]));
+  sent("Issuer freezes Alice's asset balance", await chain.send(issuer, [setAuthorizedOp(vault.sac, alice.address, false)]));
+  // Alice holds nothing outside the vault, so she can drop the frozen trustline and open a clean one
+  sent("Alice removes her trustline", await chain.send(alice, [Operation.changeTrust({ asset: vault.asset, limit: "0" })]));
+  sent("Alice adds it back, no longer frozen on the asset", await chain.send(alice, [trustOp(alice.address, vault.asset)]));
   const shares = (await position(alice.address)).shares;
   const escape = await chain.send(alice, [redeemOp(vault.id, alice.address, shares, bob.address)]).then(
     () => "it paid out",
     (err: VaultError) => `refused with error ${err.code}`,
   );
-  check("frozen Alice cannot redeem to Bob", `refused with error ${HOLDER_NOT_AUTHORIZED}`, escape);
+  check("Alice still cannot redeem, even to Bob", `refused with error ${HOLDER_NOT_AUTHORIZED}`, escape);
 
   const plan = planClawback(alice.address, "all", await readHoldings(chain, [vault], alice.address), { freeze: false });
   await executeClawback(chain, issuer, vault.sac, plan, step);
@@ -72,7 +77,7 @@ export async function runScenario(chain: Chain, wasmHash: string, log: (line: st
 
   // Second round: what happens when the issuer does not name anyone.
   sent("Bob deposits 500", await chain.send(bob, [depositOp(vault.id, bob.address, 500n * TOKENS)]));
-  sent("Issuer unfreezes Alice", await chain.send(issuer, [setAuthorizedOp(vault.sac, alice.address, true)]));
+  sent("Issuer unfreezes Alice", await chain.send(issuer, [setFrozenOp(vault.id, alice.address, false)]));
   sent("Issuer pays Alice 500", await chain.send(issuer, [payOp(issuer.address, alice.address, vault.asset, 500n * TOKENS)]));
   sent("Alice deposits 500", await chain.send(alice, [depositOp(vault.id, alice.address, 500n * TOKENS)]));
   sent("Plain clawback of 200 from the vault", await chain.send(issuer, [sacClawbackOp(vault.sac, vault.id, 200n * TOKENS)]));

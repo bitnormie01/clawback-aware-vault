@@ -22,10 +22,13 @@ jobs:
       - run: cargo test --locked
       - uses: stellar/stellar-cli@v30.0.1
       - run: stellar contract build --package clawback-vault --locked
-      - name: WASM hash
+      - name: The deployed code is this source
         run: |
-          echo "built:    $(sha256sum target/wasm32v1-none/release/clawback_vault.wasm | cut -d' ' -f1)"
-          echo "deployed: $(jq -r .wasmHash deployments/testnet.json)"
+          built=$(sha256sum target/wasm32v1-none/release/clawback_vault.wasm | cut -d' ' -f1)
+          deployed=$(jq -r .wasmHash deployments/testnet.json)
+          echo "built:    $built"
+          echo "deployed: $deployed"
+          test "$built" = "$deployed"
 
   typescript:
     name: SDK and web app (types, tests, build)

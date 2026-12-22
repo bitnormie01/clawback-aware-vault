@@ -1,5 +1,5 @@
 /** Reading a vault and building the calls on it. */
-import { Address, Asset, Operation, nativeToScVal, type xdr } from "@stellar/stellar-sdk";
+import { Address, Asset, Operation, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import { addressArg, i128Arg, invoke } from "./asset.js";
 import type { Chain } from "./client.js";
 
@@ -24,6 +24,8 @@ export interface Position {
   trustline: boolean;
   /** False when the issuer froze the holder or there is no trustline. */
   authorized: boolean;
+  /** Frozen in the vault itself, which the holder cannot undo. */
+  frozen: boolean;
   wallet: bigint;
   shares: bigint;
   /** What the shares are worth, in asset units. */
@@ -81,9 +83,10 @@ export async function readPosition(chain: Chain, vault: VaultInfo, address: stri
   );
   // the issuer of an asset holds it without a trustline
   const trustline = line !== undefined || address === vault.asset.getIssuer();
-  const [shares, authorized] = await Promise.all([
+  const [shares, authorized, frozen] = await Promise.all([
     chain.read(invoke(vault.id, "balance", [addressArg(address)])),
     chain.read(invoke(vault.id, "is_authorized", [addressArg(address)])),
+    chain.read(invoke(vault.id, "is_frozen", [addressArg(address)])),
   ]);
   const held = BigInt(shares as bigint);
   const value = held === 0n ? 0n : BigInt((await chain.read(invoke(vault.id, "convert_to_assets", [i128Arg(held)]))) as bigint);
@@ -92,6 +95,7 @@ export async function readPosition(chain: Chain, vault: VaultInfo, address: stri
     funded: account !== undefined,
     trustline,
     authorized: Boolean(authorized),
+    frozen: Boolean(frozen),
     wallet: line ? BigInt(Math.round(Number(line.balance) * 1e7)) : 0n,
     shares: held,
     value,
@@ -147,6 +151,13 @@ export const withdrawOp = (vault: string, holder: string, assets: bigint): xdr.O
 /** Cashes exactly `shares` (SEP-56 `redeem`). `receiver` defaults to the holder. */
 export const redeemOp = (vault: string, holder: string, shares: bigint, receiver: string = holder): xdr.Operation =>
   invoke(vault, "redeem", [i128Arg(shares), addressArg(receiver), addressArg(holder), addressArg(holder)]);
+
+/**
+ * Admin only: freeze or unfreeze a holder's shares. Unlike the asset's own flag, the
+ * holder cannot clear this by reopening their trustline.
+ */
+export const setFrozenOp = (vault: string, holder: string, frozen: boolean): xdr.Operation =>
+  invoke(vault, "set_frozen", [addressArg(holder), xdr.ScVal.scvBool(frozen)]);
 
 /** Admin only. `amount` 0 takes the holder's whole position. */
 export const clawbackHolderOp = (vault: string, holder: string, amount: bigint): xdr.Operation =>

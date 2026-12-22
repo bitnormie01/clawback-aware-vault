@@ -80,3 +80,26 @@ fn the_issuer_claws_the_frozen_position_and_unfreezing_restores_exit() {
     s.admin().set_authorized(&a, &true);
     assert_eq!(c.redeem(&c.balance(&a), &a, &a, &a), 600);
 }
+
+#[test]
+fn the_vault_freeze_holds_when_the_asset_says_authorized() {
+    // the state after a holder deletes a frozen trustline and opens a new one
+    let s = setup();
+    let c = s.client();
+    let a = s.depositor(1_000);
+    let accomplice = Address::generate(&s.env);
+    c.set_frozen(&a, &true);
+    assert!(s.admin().authorized(&a));
+    assert!(c.is_frozen(&a));
+    assert!(!c.is_authorized(&a));
+    assert!(refused(c.try_redeem(&1_000_000, &accomplice, &a, &a)));
+    assert!(refused(c.try_transfer(&a, &accomplice, &1)));
+    assert!(refused(c.try_burn(&a, &1)));
+    assert!(refused(c.try_deposit(&1, &a, &accomplice, &accomplice)));
+    assert_eq!(c.max_redeem(&a), 0);
+
+    assert_eq!(c.clawback_holder(&a, &400), 400);
+    c.set_frozen(&a, &false);
+    assert!(!c.is_frozen(&a));
+    assert_eq!(c.redeem(&c.balance(&a), &a, &a, &a), 600);
+}

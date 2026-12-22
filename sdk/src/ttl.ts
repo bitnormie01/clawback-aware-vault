@@ -42,7 +42,7 @@ export function unitKey(contract: string, variant: string): xdr.LedgerKey {
   );
 }
 
-/** Code, both instances, the share supply, each holder's balance and each log entry. */
+/** Code, both instances, the share supply, each holder's balance and freeze, and each log entry. */
 export function vaultKeys(vault: {
   id: string;
   sac: string;
@@ -57,6 +57,7 @@ export function vaultKeys(vault: {
     instanceKey(vault.sac),
     unitKey(vault.id, "TotalSupply"),
     ...holders.map((h) => enumKey(vault.id, "Balance", new Address(h).toScVal())),
+    ...holders.map((h) => enumKey(vault.id, "Frozen", new Address(h).toScVal())),
     ...Array.from({ length: vault.losses }, (_, seq) => enumKey(vault.id, "Loss", nativeToScVal(seq, { type: "u32" }))),
   ];
 }

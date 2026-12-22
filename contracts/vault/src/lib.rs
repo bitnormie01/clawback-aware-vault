@@ -19,7 +19,7 @@ use stellar_tokens::fungible::burnable::emit_burn;
 use stellar_tokens::fungible::total_supply::{decrease_total_supply, total_supply};
 use stellar_tokens::vault::Vault;
 
-use events::TargetedClawback;
+use events::{FreezeSet, TargetedClawback};
 
 pub use error::VaultError;
 pub use ledger::{LossRecord, MAX_PAGE};
@@ -98,6 +98,15 @@ impl ClawbackVault {
         Ok(clawed)
     }
 
+    /// Issuer-authorised. A frozen holder cannot receive, send, cash or burn shares
+    /// here until unfrozen. The position itself stays, and can be clawed back.
+    pub fn set_frozen(env: Env, holder: Address, frozen: bool) {
+        guard::issuer(&env).require_auth();
+        storage::extend_instance(&env);
+        guard::set_frozen(&env, &holder, frozen);
+        FreezeSet { holder, frozen }.publish(&env);
+    }
+
     /// Books any unnamed clawback since the last call into the loss log, and returns
     /// its amount. Anyone may call it.
     pub fn reconcile(env: Env) -> i128 {
@@ -110,7 +119,12 @@ impl ClawbackVault {
         guard::issuer(&env)
     }
 
-    /// False when the issuer has frozen `holder` or it has no trustline.
+    /// True when the issuer froze `holder` in this vault.
+    pub fn is_frozen(env: Env, holder: Address) -> bool {
+        guard::is_frozen(&env, &holder)
+    }
+
+    /// False when `holder` is frozen here or on the asset, or has no trustline.
     pub fn is_authorized(env: Env, holder: Address) -> bool {
         guard::is_authorized(&env, &holder)
     }
@@ -135,7 +149,7 @@ impl ClawbackVault {
     }
 
     /// Keeps the vault alive: extends the instance and code, the supply, each of
-    /// `holders`' balances and `loss_limit` log entries from `loss_start`. Anyone may
+    /// `holders`' balances and freezes, and `loss_limit` log entries from `loss_start`. Anyone may
     /// call it and pays the rent.
     pub fn extend_ttl(env: Env, holders: Vec<Address>, loss_start: u32, loss_limit: u32) {
         storage::extend_instance(&env);
@@ -148,6 +162,7 @@ impl ClawbackVault {
         total_supply(&env);
         for holder in holders.iter() {
             Base::balance(&env, &holder);
+            guard::is_frozen(&env, &holder);
         }
         let end = loss_start
             .saturating_add(loss_limit.min(MAX_PAGE))

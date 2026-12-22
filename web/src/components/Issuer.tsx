@@ -2,13 +2,13 @@ import {
   describeStep,
   executeClawback,
   formatAmount,
+  freezeSteps,
   parseAmount,
   payOp,
   planClawback,
   readHoldings,
   reconcileOp,
   sacClawbackOp,
-  setAuthorizedOp,
   type ClawbackPlan,
   type Holdings,
   type Signer,
@@ -92,10 +92,20 @@ export function Issuer({ vault, signer, parties, actions }: Props) {
     }
   };
 
+  /** Both locks: the vault's and, when there is a trustline, the asset's. */
+  const freeze = (on: boolean) =>
+    run(`${on ? "Freeze" : "Unfreeze"} ${nameOf(target)}`, async (progress) => {
+      const holdings = await readHoldings(chain, [vault], target);
+      const plan = { holder: target, total: 0n, shortfall: 0n, steps: freezeSteps(holdings, on) };
+      await executeClawback(chain, signer, vault.sac, plan, (step) =>
+        progress({ ...step, label: `Issuer: ${step.label.toLowerCase()} (${nameOf(target)})` }),
+      );
+    });
+
   const send = (label: string, operation: ReturnType<typeof reconcileOp>) =>
     run(label, async (progress) => {
       const { hash } = await chain.send(signer, [operation]);
-      progress({ label: `Issuer: ${label.toLowerCase()}`, hash });
+      progress({ label: `Issuer: ${label.charAt(0).toLowerCase()}${label.slice(1)}`, hash });
     });
 
   return (
@@ -175,20 +185,10 @@ export function Issuer({ vault, signer, parties, actions }: Props) {
           </div>
         )}
         <div className="row">
-          <button
-            type="button"
-            className="quiet"
-            disabled={!!busy || !isHolder(target)}
-            onClick={() => void send(`Freeze ${nameOf(target)}`, setAuthorizedOp(vault.sac, target, false))}
-          >
+          <button type="button" className="quiet" disabled={!!busy || !isHolder(target)} onClick={() => void freeze(true)}>
             Freeze only
           </button>
-          <button
-            type="button"
-            className="quiet"
-            disabled={!!busy || !isHolder(target)}
-            onClick={() => void send(`Unfreeze ${nameOf(target)}`, setAuthorizedOp(vault.sac, target, true))}
-          >
+          <button type="button" className="quiet" disabled={!!busy || !isHolder(target)} onClick={() => void freeze(false)}>
             Unfreeze
           </button>
         </div>
