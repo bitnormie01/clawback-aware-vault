@@ -9,9 +9,11 @@
 import {
   Account,
   Address,
+  type FeeBumpTransaction,
   Keypair,
   Networks,
   Operation,
+  SorobanDataBuilder,
   StrKey,
   type Transaction,
   TransactionBuilder,
@@ -20,7 +22,7 @@ import {
   xdr,
 } from "@stellar/stellar-sdk";
 import { describe, expect, it } from "vitest";
-import { classifySimulationError, decodeEvent, returnBigint, sendAndPoll, type RpcLike } from "../src/soroban.js";
+import { MAX_ENVELOPE_FEE, classifySimulationError, decodeEvent, returnBigint, sendAndPoll, signAssembled, type RpcLike } from "../src/soroban.js";
 
 const POLL = { pollLimit: 3, pollIntervalMs: 1 };
 const noSleep = async (): Promise<void> => {};
@@ -102,6 +104,52 @@ describe("sendAndPoll", () => {
     const twice = fakeServer(["TRY_AGAIN_LATER"], [S.SUCCESS]);
     await expect(sendAndPoll(twice, sampleTx(), POLL, noSleep)).rejects.toMatchObject({ kind: "tx" });
     expect(twice.sent).toBe(2);
+  });
+});
+
+describe("signAssembled", () => {
+  const signer = Keypair.random();
+  const uploadTx = (): Transaction =>
+    new TransactionBuilder(new Account(signer.publicKey(), "1"), { fee: "100", networkPassphrase: Networks.TESTNET })
+      .addOperation(Operation.uploadContractWasm({ wasm: new Uint8Array([0, 97, 115, 109]) }))
+      .setTimeout(60)
+      .build();
+  const simulation = (resourceFee: string): rpc.Api.SimulateTransactionSuccessResponse =>
+    ({
+      _parsed: true,
+      id: "1",
+      latestLedger: 1,
+      events: [],
+      minResourceFee: resourceFee,
+      transactionData: new SorobanDataBuilder().setResourceFee(resourceFee),
+      result: { auth: [], retval: nativeToScVal(0n, { type: "i128" }) },
+    }) as rpc.Api.SimulateTransactionSuccessResponse;
+  const resourceFeeOf = (tx: Transaction): bigint => {
+    const envelope = tx.toEnvelope();
+    if (envelope.type !== "envelopeTypeTx" || envelope.value.tx.ext.type !== "sorobanData") throw new Error("no soroban data");
+    return BigInt(envelope.value.tx.ext.value.resourceFee);
+  };
+
+  it("sends an ordinary signed transaction while the total fits in uint32", () => {
+    const signed = signAssembled(uploadTx(), simulation("5000000"), signer, Networks.TESTNET) as Transaction;
+    expect("innerTransaction" in signed).toBe(false);
+    expect(signed.fee).toBe("5000100");
+    expect(signed.signatures).toHaveLength(1);
+  });
+
+  it("wraps a resource fee above uint32 in a signed fee bump with 10% headroom", () => {
+    const quoted = 12_503_495_466n;
+    const signed = signAssembled(uploadTx(), simulation(quoted.toString()), signer, Networks.TESTNET) as FeeBumpTransaction;
+    const inner = signed.innerTransaction;
+    const resourceFee = (quoted * 11n) / 10n;
+    expect(resourceFee).toBeGreaterThan(MAX_ENVELOPE_FEE);
+    expect(resourceFeeOf(inner)).toBe(resourceFee);
+    expect(BigInt(inner.fee)).toBeLessThanOrEqual(MAX_ENVELOPE_FEE);
+    expect(BigInt(signed.fee)).toBe(resourceFee + 200n);
+    expect(signed.feeSource).toBe(signer.publicKey());
+    expect(inner.signatures).toHaveLength(1);
+    expect(signer.verify(inner.hash(), inner.signatures[0].signature)).toBe(true);
+    expect(signer.verify(signed.hash(), signed.signatures[0].signature)).toBe(true);
   });
 });
 

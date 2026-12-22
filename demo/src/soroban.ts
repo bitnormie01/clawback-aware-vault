@@ -1,13 +1,15 @@
 import {
   type Account,
   BASE_FEE,
+  type FeeBumpTransaction,
   type Keypair,
+  SorobanDataBuilder,
   type Transaction,
   TransactionBuilder,
   humanizeEvents,
   rpc,
   scValToNative,
-  type xdr,
+  xdr,
 } from "@stellar/stellar-sdk";
 import type { ContractEvent, TxResult } from "./chain.js";
 import type { Config } from "./config.js";
@@ -17,7 +19,7 @@ import { ChainError, sacErrorHint } from "./errors.js";
 export interface RpcLike {
   getAccount(address: string): Promise<Account>;
   simulateTransaction(tx: Transaction): Promise<rpc.Api.SimulateTransactionResponse>;
-  sendTransaction(tx: Transaction): Promise<rpc.Api.SendTransactionResponse>;
+  sendTransaction(tx: Transaction | FeeBumpTransaction): Promise<rpc.Api.SendTransactionResponse>;
   getTransaction(hash: string): Promise<rpc.Api.GetTransactionResponse>;
 }
 
@@ -79,7 +81,7 @@ export function returnBigint(value: xdr.ScVal | undefined): bigint | undefined {
  * PENDING: poll while NOT_FOUND, up to config.pollLimit. ERROR or DUPLICATE: throw.
  * TRY_AGAIN_LATER: retry once after 2 s, then throw.
  */
-export async function sendAndPoll(server: RpcLike, tx: Transaction, config: Pick<Config, "pollLimit" | "pollIntervalMs">, sleep: Sleep = realSleep): Promise<rpc.Api.GetSuccessfulTransactionResponse & { hash: string }> {
+export async function sendAndPoll(server: RpcLike, tx: Transaction | FeeBumpTransaction, config: Pick<Config, "pollLimit" | "pollIntervalMs">, sleep: Sleep = realSleep): Promise<rpc.Api.GetSuccessfulTransactionResponse & { hash: string }> {
   let sent = await server.sendTransaction(tx);
   if (sent.status === "TRY_AGAIN_LATER") {
     await sleep(2_000);
@@ -109,18 +111,65 @@ async function build(server: RpcLike, config: Config, source: string, op: xdr.Op
     .build();
 }
 
+/** The largest fee an ordinary transaction envelope can declare (uint32 stroops). */
+export const MAX_ENVELOPE_FEE = 4_294_967_295n;
+
+/**
+ * Applies a simulation to `tx` and signs it with `signer` (the source account).
+ *
+ * A Soroban resource fee can exceed the uint32 envelope fee: on a busy network the rent
+ * for new contract code alone can cost thousands of XLM. Since protocol 23 such a
+ * transaction is sent inside a fee bump, whose fee is int64 and whose inner transaction
+ * may declare more resource fee than its own `fee`. `signer` pays both. That path adds
+ * 10% to the resource fee, because the rent price can move between simulation and
+ * inclusion; the unused refundable part is returned.
+ */
+export function signAssembled(
+  tx: Transaction,
+  sim: rpc.Api.SimulateTransactionSuccessResponse,
+  signer: Keypair,
+  passphrase: string,
+): Transaction | FeeBumpTransaction {
+  if (BigInt(tx.fee) + BigInt(sim.minResourceFee) <= MAX_ENVELOPE_FEE) {
+    const prepared = rpc.assembleTransaction(tx, sim).build();
+    prepared.sign(signer);
+    return prepared;
+  }
+  const data = sim.transactionData.build();
+  const resourceFee = (BigInt(data.resourceFee) * 11n) / 10n;
+  // the SDK builder refuses a total above uint32, so assemble with 0 and write the real fee after
+  const withoutFee = { ...sim, minResourceFee: "0", transactionData: new SorobanDataBuilder(data).setResourceFee(0) };
+  const envelope = rpc.assembleTransaction(tx, withoutFee).build().toEnvelope();
+  if (envelope.type !== "envelopeTypeTx") throw new ChainError({ kind: "tx", message: "unexpected envelope type" });
+  const full = new SorobanDataBuilder(data).setResourceFee(resourceFee.toString()).build();
+  Object.assign(envelope.value.tx, { ext: xdr.TransactionExt.sorobanData(full) });
+  const inner = TransactionBuilder.fromXdr(envelope, passphrase) as Transaction;
+  inner.sign(signer);
+  const bumped = TransactionBuilder.buildFeeBumpTransaction(signer, BASE_FEE, inner, passphrase);
+  bumped.sign(signer);
+  return bumped;
+}
+
 /**
  * Simulates, assembles, signs with `signer` (the source account), sends and polls.
  * Returns the result and the raw return value (used to read a deployed contract's address).
  */
-export async function invokeRaw(server: RpcLike, config: Config, signer: Keypair, op: xdr.Operation, target: Target, sleep: Sleep = realSleep): Promise<{ tx: TxResult; retval?: xdr.ScVal }> {
+export async function invokeRaw(
+  server: RpcLike,
+  config: Config,
+  signer: Keypair,
+  op: xdr.Operation,
+  target: Target,
+  sleep: Sleep = realSleep,
+  beforeFeeBump?: (fee: bigint) => Promise<void>,
+): Promise<{ tx: TxResult; retval?: xdr.ScVal }> {
   const tx = await build(server, config, signer.publicKey(), op);
   const sim = await server.simulateTransaction(tx);
   if (rpc.Api.isSimulationError(sim)) {
     throw classifySimulationError(sim.error, target);
   }
-  const prepared = rpc.assembleTransaction(tx, sim).build();
-  prepared.sign(signer);
+  const prepared = signAssembled(tx, sim, signer, config.passphrase);
+  if ("innerTransaction" in prepared) await beforeFeeBump?.(BigInt(prepared.fee));
   const landed = await sendAndPoll(server, prepared, config, sleep);
   return {
     tx: {

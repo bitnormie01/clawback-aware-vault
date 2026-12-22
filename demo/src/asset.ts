@@ -58,6 +58,11 @@ export function paymentTx(issuer: Account, to: string, units: bigint, passphrase
   );
 }
 
+/** Closes `donor` and moves all of its XLM to `destination`. Unsigned. */
+export function mergeTx(donor: Account, destination: string, passphrase: string): Transaction {
+  return classic(donor, passphrase, Operation.accountMerge({ destination }));
+}
+
 /** Deploys the asset's SAC. */
 export function deploySacOp(issuer: string): xdr.Operation {
   return Operation.createStellarAssetContract({ asset: cavAsset(issuer) });
@@ -89,4 +94,16 @@ export interface FlagReader {
 export async function readIssuerFlags(horizon: FlagReader, issuer: string): Promise<{ revocable: boolean; clawback: boolean }> {
   const account = await horizon.loadAccount(issuer);
   return { revocable: account.flags.auth_revocable, clawback: account.flags.auth_clawback_enabled };
+}
+
+/** The slice of Horizon.Server that reads an account's balances. */
+export interface BalanceReader {
+  loadAccount(id: string): Promise<{ balances: { asset_type: string; balance: string }[] }>;
+}
+
+/** The account's XLM balance in stroops. */
+export async function xlmBalance(horizon: BalanceReader, id: string): Promise<bigint> {
+  const account = await horizon.loadAccount(id);
+  const native = account.balances.find((line) => line.asset_type === "native");
+  return BigInt((native?.balance ?? "0").replace(".", ""));
 }

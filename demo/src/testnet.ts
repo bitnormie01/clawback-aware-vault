@@ -3,15 +3,18 @@ import { readFile } from "node:fs/promises";
 import { type Account, Horizon, type Keypair, type Transaction, rpc, scValToNative } from "@stellar/stellar-sdk";
 import { type FunderLike, fundAccount, newKeypair } from "./accounts.js";
 import {
+  type BalanceReader,
   type FlagReader,
   balanceOp,
   deploySacOp,
+  mergeTx,
   paymentTx,
   readIssuerFlags,
   sacClawbackOp,
   sacId,
   setFlagsTx,
   trustTx,
+  xlmBalance,
 } from "./asset.js";
 import type { Chain, Label, TxResult } from "./chain.js";
 import type { Config } from "./config.js";
@@ -21,10 +24,15 @@ import { addressArg, deployVaultOp, i128Arg, uploadWasmOp, vaultCallOp, wasmHash
 
 export interface TestnetDeps {
   server: RpcLike & FunderLike;
-  horizon: HorizonLike & FlagReader;
+  horizon: HorizonLike & FlagReader & BalanceReader;
   sleep: Sleep;
   readWasm: (path: string) => Promise<Uint8Array>;
 }
+
+/** XLM, in stroops, kept on top of a large fee for the rest of the run and the minimum balance. */
+const FEE_RESERVE = 1_000_000_000n;
+/** Friendbot accounts merged into one payer at most; each holds 10,000 test XLM. */
+const MAX_TOP_UPS = 5;
 
 export function defaultDeps(config: Config): TestnetDeps {
   return {
@@ -70,6 +78,17 @@ export function createTestnetChain(config: Config, deps: TestnetDeps = defaultDe
     tx.sign(kp);
     return submitClassic(horizon, tx);
   };
+  /** Merges fresh friendbot accounts into `payer` until it can pay `fee`. */
+  const topUp = async (payer: string, fee: bigint): Promise<void> => {
+    for (let used = 0; (await xlmBalance(horizon, payer)) < fee + FEE_RESERVE; used += 1) {
+      if (used === MAX_TOP_UPS) {
+        throw new ChainError({ kind: "fund", message: `the network asks ${fee} stroops, more than ${MAX_TOP_UPS} friendbot top-ups cover` });
+      }
+      const donor = newKeypair();
+      await fundAccount(server, donor.publicKey(), sleep);
+      await classic(donor, (account) => mergeTx(account, payer, config.passphrase));
+    }
+  };
   const vaultTx = (kp: Keypair, fn: Parameters<typeof vaultCallOp>[1], args: Parameters<typeof vaultCallOp>[2]): Promise<TxResult> =>
     invoke(server, config, kp, vaultCallOp(needVault(), fn, args), "vault", sleep);
   const vaultView = (fn: Parameters<typeof vaultCallOp>[1], args: Parameters<typeof vaultCallOp>[2]): Promise<bigint> =>
@@ -107,7 +126,9 @@ export function createTestnetChain(config: Config, deps: TestnetDeps = defaultDe
       const sacAddress = needSac();
       const issuer = issuerKey();
       const wasm = await deps.readWasm(config.wasmPath);
-      const uploadTx = await invoke(server, config, issuer, uploadWasmOp(wasm), "vault", sleep);
+      // on a busy network these two can cost more than one friendbot account holds
+      const pay = (fee: bigint): Promise<void> => topUp(issuer.publicKey(), fee);
+      const uploadTx = (await invokeRaw(server, config, issuer, uploadWasmOp(wasm), "vault", sleep, pay)).tx;
       const deployed = await invokeRaw(
         server,
         config,
@@ -115,6 +136,7 @@ export function createTestnetChain(config: Config, deps: TestnetDeps = defaultDe
         deployVaultOp(issuer.publicKey(), wasmHash(wasm), sacAddress, new Uint8Array(randomBytes(32))),
         "vault",
         sleep,
+        pay,
       );
       if (deployed.retval === undefined) {
         throw new ChainError({ kind: "tx", hash: deployed.tx.hash, message: "deploy returned no contract address" });
