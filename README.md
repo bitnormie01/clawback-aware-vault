@@ -5,6 +5,10 @@ A Soroban vault where the issuer can claw back one depositor without taking anyt
 
 ## Demo
 
+[![Watch the demo: a live testnet run](docs/demo/thumbnail.png)](docs/demo/clawback-aware-vault-demo.mp4)
+
+**[Watch the demo](docs/demo/clawback-aware-vault-demo.mp4)** (2 min 20 s, [captions](docs/demo/clawback-aware-vault-demo.srt); download the file if your browser does not play it). It replays a real run with the waiting time cut, and the voice is synthetic. From that run: [`clawback_holder(A, 0)`](https://stellar.expert/explorer/testnet/tx/6150d2881a0feb7364403e9422f28ea6337f9a74a4ed2f97e3f10e7d46cbac29), [B withdraws](https://stellar.expert/explorer/testnet/tx/7eba700afb8c97f4976b9801b11250d250b240e26b17e02d5187d02147411faf), [`reconcile`](https://stellar.expert/explorer/testnet/tx/b825fa59f380c105d68ea37c72421d39f50b44c8e298bcaab873ed7d321072c7), [vault contract](https://stellar.expert/explorer/testnet/contract/CC7IVUMUXMHFYFX4OLUUZEJP4AK4B5HENLHZZEYSBY64SRATGEFYXOOS), [full record](docs/evidence/testnet-record-video.json).
+
 `pnpm demo` runs the whole story on Stellar testnet with fresh throwaway accounts. It was run on 2026-12-22 with all nine checks passing:
 
 | stage | A shares | A tokens | B shares | B tokens |
@@ -13,7 +17,7 @@ A Soroban vault where the issuer can claw back one depositor without taking anyt
 | after `clawback_holder(A, 0)` | 0 | 0 | 10000000000000 | 1000 |
 | second round: both deposit 500, then a plain clawback of 200 | 5000000000000 | 400 | 5000000000000 | 400 |
 
-Between the last two rows B withdraws the full 1,000. The receipts are under [Contract addresses](#contract-addresses). There is no hosted app or video; the demo is a command-line run.
+Between the last two rows B withdraws the full 1,000. The receipts are under [Contract addresses](#contract-addresses). There is no hosted app; the demo is a command-line run.
 
 ## What it does
 

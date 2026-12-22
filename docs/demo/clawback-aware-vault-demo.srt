@@ -1,0 +1,43 @@
+1
+00:00:00,350 --> 00:00:11,165
+This is Clawback-Aware Vault, a Soroban contract on Stellar. It answers one question. When an issuer claws back one depositor from a shared vault, who else loses money?
+
+2
+00:00:12,070 --> 00:00:28,969
+In a pooled vault, the vault contract holds every token. A plain clawback takes from the vault's balance and names nobody, so every depositor shares one person's loss. This vault adds an issuer-only method that names the depositor, and writes down only their shares.
+
+3
+00:00:29,870 --> 00:00:44,541
+Here is that method. The issuer must authorise it. The vault first books any earlier unexplained loss. Then it claws the amount back from its own balance, and burns shares from that one user. An amount of zero means their whole position.
+
+4
+00:00:45,440 --> 00:01:04,345
+This is a real run on Stellar testnet, from a fresh clone, with the waiting cut out. One command, P N P M demo. It creates throwaway accounts, issues a test asset with clawback turned on, deploys the vault, and takes a thousand units each from depositors A and B. Then the issuer targets A.
+
+5
+00:01:05,250 --> 00:01:16,182
+B withdraws all one thousand. A second round follows, with a plain clawback of two hundred that names nobody. The run exits cleanly, with all nine checks passing.
+
+6
+00:01:17,080 --> 00:01:28,204
+Here is the same run on Stellar Expert. The issuer calls clawback holder on A, with amount zero. It returns ten billion base units, which is one thousand tokens.
+
+7
+00:01:29,080 --> 00:01:34,168
+Then B withdraws everything, and receives the full one thousand. B lost nothing.
+
+8
+00:01:35,070 --> 00:01:45,332
+In the second round, the issuer took two hundred straight from the vault. Reconcile books it on chain as an unattributed loss, and both depositors end with four hundred.
+
+9
+00:01:46,240 --> 00:01:51,189
+This is the deployed contract. Its code hash matches the one this source builds.
+
+10
+00:01:52,090 --> 00:02:13,739
+What is real, and what is not. The contract and the transactions are real, on testnet. The asset is a test asset the demo issues itself, and the issuer's cooperation is scripted. Attribution only works if the issuer calls the vault. The TypeScript tests use a mock chain. There is no user interface, no audit, and nothing on mainnet.
+
+11
+00:02:14,640 --> 00:02:18,287
+Clone it, run the demo, and check every transaction yourself.
