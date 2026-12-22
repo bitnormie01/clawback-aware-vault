@@ -2,6 +2,8 @@
 
 A SEP-56 tokenized vault on Stellar where the asset's issuer can claw back **one depositor** without taking anything from the others.
 
+**Live demo (Testnet, no wallet needed):** https://bitnormie01.github.io/clawback-aware-vault/
+
 [![Watch the 2-minute demo](docs/demo/thumbnail.png)](docs/demo/clawback-aware-vault-demo.mp4)
 
 **[Watch the demo](docs/demo/clawback-aware-vault-demo.mp4)** (2 min 14 s, [captions](docs/demo/clawback-aware-vault-demo.srt); download the file if your browser does not play it). It is the web app running against the reference vault on Testnet, with waiting time cut and a synthetic voice.
@@ -180,7 +182,7 @@ The demo and the app need only Node.js 22.12 or later and pnpm:
 
 No environment variables are needed. `ISSUER_SECRET` is read only by `pnpm issuer clawback`.
 
-**Hosting.** `pnpm build` writes a static site to `web/dist`, which any static host can serve; it talks to public Testnet endpoints and has no server of its own. No hosted copy exists yet.
+**Hosting.** `pnpm build` writes a static site to `web/dist`, which any static host can serve; it talks to public Testnet endpoints and has no server of its own. A copy built from `main` is at https://bitnormie01.github.io/clawback-aware-vault/.
 
 ## Built at Stellar Hacks: Full Orbit
 
