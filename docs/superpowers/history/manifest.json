@@ -1,0 +1,819 @@
+{
+  "project": "clawback-aware-vault",
+  "spec": "docs/superpowers/specs/2026-12-17-vault-design.md",
+  "subsystems": [
+    "vault",
+    "demo"
+  ],
+  "tasks": [
+    {
+      "id": "vault:1",
+      "subsystem": "vault",
+      "title": "Workspace, errors, storage and constructor",
+      "plan": "docs/superpowers/plans/2026-12-17-vault.md",
+      "depends_on": [],
+      "effort": "medium",
+      "model_tier": "standard",
+      "files": {
+        "create": [
+          "Cargo.toml",
+          "rust-toolchain.toml",
+          ".gitignore",
+          "LICENSE",
+          "contracts/vault/Cargo.toml",
+          "contracts/vault/src/lib.rs",
+          "contracts/vault/src/error.rs",
+          "contracts/vault/src/storage.rs",
+          "Cargo.lock"
+        ],
+        "modify": [],
+        "test": [
+          "contracts/vault/src/test.rs"
+        ]
+      },
+      "provides": [
+        "pub enum VaultError { AmountNotPositive = 1, ZeroShares = 2, InsufficientShares = 3, NothingToClaw = 4, ExceedsPosition = 5, MathOverflow = 6 }",
+        "pub fn extend_instance(env: &Env)",
+        "pub fn asset(env: &Env) -> Address",
+        "pub fn issuer(env: &Env) -> Address",
+        "pub fn total_shares(env: &Env) -> i128",
+        "pub fn set_total_shares(env: &Env, value: i128)",
+        "pub fn recorded_assets(env: &Env) -> i128",
+        "pub fn set_recorded_assets(env: &Env, value: i128)",
+        "pub fn shares(env: &Env, user: &Address) -> i128",
+        "pub fn set_shares(env: &Env, user: &Address, value: i128)",
+        "pub struct Setup { pub env: Env, pub sac: Address, pub issuer: Address, pub vault: Address }",
+        "pub fn setup() -> Setup",
+        "impl Setup { pub fn client(&self) -> ClawbackVaultClient<'_>; pub fn token(&self) -> token::Client<'_>; pub fn sac_admin(&self) -> token::StellarAssetClient<'_>; pub fn holder(&self, amount: i128) -> Address }",
+        "pub fn __constructor(env: Env, asset: Address, issuer: Address)",
+        "pub fn shares_of(env: Env, user: Address) -> i128",
+        "pub fn total_shares(env: Env) -> i128"
+      ],
+      "requires": [],
+      "gate": {
+        "run": "cargo test -p clawback-vault test::constructor_",
+        "expect": "test result: ok. 2 passed; 0 failed"
+      },
+      "commit": "feat(vault): scaffold workspace, errors, storage and constructor",
+      "human_gate": false,
+      "allow_empty": false,
+      "status": "pending"
+    },
+    {
+      "id": "vault:2",
+      "subsystem": "vault",
+      "title": "Share math with a virtual offset",
+      "plan": "docs/superpowers/plans/2026-12-17-vault.md",
+      "depends_on": [
+        "vault:1"
+      ],
+      "effort": "high",
+      "model_tier": "top",
+      "files": {
+        "create": [
+          "contracts/vault/src/math.rs"
+        ],
+        "modify": [
+          "contracts/vault/src/lib.rs"
+        ],
+        "test": [
+          "contracts/vault/src/math.rs"
+        ]
+      },
+      "provides": [
+        "pub fn to_shares_down(amount: i128, total_shares: i128, total_assets: i128) -> Result<i128, VaultError>",
+        "pub fn to_shares_up(amount: i128, total_shares: i128, total_assets: i128) -> Result<i128, VaultError>",
+        "pub fn to_assets_down(shares: i128, total_shares: i128, total_assets: i128) -> Result<i128, VaultError>"
+      ],
+      "requires": [
+        "pub enum VaultError { AmountNotPositive = 1, ZeroShares = 2, InsufficientShares = 3, NothingToClaw = 4, ExceedsPosition = 5, MathOverflow = 6 }"
+      ],
+      "gate": {
+        "run": "cargo test -p clawback-vault math::tests::",
+        "expect": "test result: ok. 6 passed; 0 failed"
+      },
+      "commit": "feat(vault): share math with virtual offset and checked rounding",
+      "human_gate": false,
+      "allow_empty": false,
+      "status": "pending"
+    },
+    {
+      "id": "vault:3",
+      "subsystem": "vault",
+      "title": "Events, sync and the reconcile and value views",
+      "plan": "docs/superpowers/plans/2026-12-17-vault.md",
+      "depends_on": [
+        "vault:1",
+        "vault:2"
+      ],
+      "effort": "high",
+      "model_tier": "top",
+      "files": {
+        "create": [
+          "contracts/vault/src/events.rs",
+          "contracts/vault/src/sync.rs"
+        ],
+        "modify": [
+          "contracts/vault/src/lib.rs"
+        ],
+        "test": [
+          "contracts/vault/src/test_sync.rs"
+        ]
+      },
+      "provides": [
+        "pub struct Deposited { #[topic] pub from: Address, pub amount: i128, pub shares: i128 }",
+        "pub struct Withdrawn { #[topic] pub owner: Address, pub shares: i128, pub amount: i128 }",
+        "pub struct TargetedClawback { #[topic] pub user: Address, pub amount: i128, pub shares_burned: i128 }",
+        "pub struct UnattributedLoss { pub amount: i128, pub total_assets_after: i128 }",
+        "pub fn sync(env: &Env) -> i128",
+        "pub fn reconcile(env: Env) -> i128",
+        "pub fn assets_of(env: Env, user: Address) -> Result<i128, VaultError>",
+        "pub fn total_assets(env: Env) -> i128"
+      ],
+      "requires": [
+        "pub enum VaultError { AmountNotPositive = 1, ZeroShares = 2, InsufficientShares = 3, NothingToClaw = 4, ExceedsPosition = 5, MathOverflow = 6 }",
+        "pub fn extend_instance(env: &Env)",
+        "pub fn asset(env: &Env) -> Address",
+        "pub fn total_shares(env: &Env) -> i128",
+        "pub fn recorded_assets(env: &Env) -> i128",
+        "pub fn set_recorded_assets(env: &Env, value: i128)",
+        "pub fn shares(env: &Env, user: &Address) -> i128",
+        "pub struct Setup { pub env: Env, pub sac: Address, pub issuer: Address, pub vault: Address }",
+        "pub fn setup() -> Setup",
+        "impl Setup { pub fn client(&self) -> ClawbackVaultClient<'_>; pub fn token(&self) -> token::Client<'_>; pub fn sac_admin(&self) -> token::StellarAssetClient<'_>; pub fn holder(&self, amount: i128) -> Address }",
+        "pub fn to_assets_down(shares: i128, total_shares: i128, total_assets: i128) -> Result<i128, VaultError>"
+      ],
+      "gate": {
+        "run": "cargo test -p clawback-vault test_sync::",
+        "expect": "test result: ok. 2 passed; 0 failed"
+      },
+      "commit": "feat(vault): events, sync of unattributed losses, reconcile and value views",
+      "human_gate": false,
+      "allow_empty": false,
+      "status": "pending"
+    },
+    {
+      "id": "vault:4",
+      "subsystem": "vault",
+      "title": "Deposit and withdraw",
+      "plan": "docs/superpowers/plans/2026-12-17-vault.md",
+      "depends_on": [
+        "vault:1",
+        "vault:2",
+        "vault:3"
+      ],
+      "effort": "high",
+      "model_tier": "top",
+      "files": {
+        "create": [],
+        "modify": [
+          "contracts/vault/src/lib.rs"
+        ],
+        "test": [
+          "contracts/vault/src/test_flows.rs"
+        ]
+      },
+      "provides": [
+        "pub fn deposit(env: Env, from: Address, amount: i128) -> Result<i128, VaultError>",
+        "pub fn withdraw(env: Env, owner: Address, shares: i128) -> Result<i128, VaultError>"
+      ],
+      "requires": [
+        "pub enum VaultError { AmountNotPositive = 1, ZeroShares = 2, InsufficientShares = 3, NothingToClaw = 4, ExceedsPosition = 5, MathOverflow = 6 }",
+        "pub fn extend_instance(env: &Env)",
+        "pub fn total_shares(env: &Env) -> i128",
+        "pub fn set_total_shares(env: &Env, value: i128)",
+        "pub fn recorded_assets(env: &Env) -> i128",
+        "pub fn set_recorded_assets(env: &Env, value: i128)",
+        "pub fn shares(env: &Env, user: &Address) -> i128",
+        "pub fn set_shares(env: &Env, user: &Address, value: i128)",
+        "pub struct Setup { pub env: Env, pub sac: Address, pub issuer: Address, pub vault: Address }",
+        "pub fn setup() -> Setup",
+        "impl Setup { pub fn client(&self) -> ClawbackVaultClient<'_>; pub fn token(&self) -> token::Client<'_>; pub fn sac_admin(&self) -> token::StellarAssetClient<'_>; pub fn holder(&self, amount: i128) -> Address }",
+        "pub fn shares_of(env: Env, user: Address) -> i128",
+        "pub fn total_shares(env: Env) -> i128",
+        "pub fn to_shares_down(amount: i128, total_shares: i128, total_assets: i128) -> Result<i128, VaultError>",
+        "pub fn to_assets_down(shares: i128, total_shares: i128, total_assets: i128) -> Result<i128, VaultError>",
+        "pub struct Deposited { #[topic] pub from: Address, pub amount: i128, pub shares: i128 }",
+        "pub struct Withdrawn { #[topic] pub owner: Address, pub shares: i128, pub amount: i128 }",
+        "pub fn sync(env: &Env) -> i128",
+        "pub fn assets_of(env: Env, user: Address) -> Result<i128, VaultError>"
+      ],
+      "gate": {
+        "run": "cargo test -p clawback-vault test_flows::",
+        "expect": "test result: ok. 4 passed; 0 failed"
+      },
+      "commit": "feat(vault): deposit and withdraw with share accounting",
+      "human_gate": false,
+      "allow_empty": false,
+      "status": "pending"
+    },
+    {
+      "id": "vault:5",
+      "subsystem": "vault",
+      "title": "Targeted clawback",
+      "plan": "docs/superpowers/plans/2026-12-17-vault.md",
+      "depends_on": [
+        "vault:1",
+        "vault:2",
+        "vault:3",
+        "vault:4"
+      ],
+      "effort": "xhigh",
+      "model_tier": "top",
+      "files": {
+        "create": [],
+        "modify": [
+          "contracts/vault/src/lib.rs"
+        ],
+        "test": [
+          "contracts/vault/src/test_clawback.rs"
+        ]
+      },
+      "provides": [
+        "pub fn clawback_holder(env: Env, user: Address, amount: i128) -> Result<i128, VaultError>"
+      ],
+      "requires": [
+        "pub enum VaultError { AmountNotPositive = 1, ZeroShares = 2, InsufficientShares = 3, NothingToClaw = 4, ExceedsPosition = 5, MathOverflow = 6 }",
+        "pub fn extend_instance(env: &Env)",
+        "pub fn issuer(env: &Env) -> Address",
+        "pub fn total_shares(env: &Env) -> i128",
+        "pub fn set_total_shares(env: &Env, value: i128)",
+        "pub fn recorded_assets(env: &Env) -> i128",
+        "pub fn set_recorded_assets(env: &Env, value: i128)",
+        "pub fn shares(env: &Env, user: &Address) -> i128",
+        "pub fn set_shares(env: &Env, user: &Address, value: i128)",
+        "pub struct Setup { pub env: Env, pub sac: Address, pub issuer: Address, pub vault: Address }",
+        "pub fn setup() -> Setup",
+        "impl Setup { pub fn client(&self) -> ClawbackVaultClient<'_>; pub fn token(&self) -> token::Client<'_>; pub fn sac_admin(&self) -> token::StellarAssetClient<'_>; pub fn holder(&self, amount: i128) -> Address }",
+        "pub fn shares_of(env: Env, user: Address) -> i128",
+        "pub fn total_shares(env: Env) -> i128",
+        "pub fn to_shares_up(amount: i128, total_shares: i128, total_assets: i128) -> Result<i128, VaultError>",
+        "pub fn to_assets_down(shares: i128, total_shares: i128, total_assets: i128) -> Result<i128, VaultError>",
+        "pub struct TargetedClawback { #[topic] pub user: Address, pub amount: i128, pub shares_burned: i128 }",
+        "pub struct UnattributedLoss { pub amount: i128, pub total_assets_after: i128 }",
+        "pub fn sync(env: &Env) -> i128",
+        "pub fn reconcile(env: Env) -> i128",
+        "pub fn assets_of(env: Env, user: Address) -> Result<i128, VaultError>",
+        "pub fn total_assets(env: Env) -> i128",
+        "pub fn deposit(env: Env, from: Address, amount: i128) -> Result<i128, VaultError>",
+        "pub fn withdraw(env: Env, owner: Address, shares: i128) -> Result<i128, VaultError>"
+      ],
+      "gate": {
+        "run": "cargo test -p clawback-vault test_clawback::",
+        "expect": "test result: ok. 7 passed; 0 failed"
+      },
+      "commit": "feat(vault): issuer-authorised clawback_holder writes down only that user",
+      "human_gate": false,
+      "allow_empty": false,
+      "status": "pending"
+    },
+    {
+      "id": "vault:6",
+      "subsystem": "vault",
+      "title": "Authorization tree checks",
+      "plan": "docs/superpowers/plans/2026-12-17-vault.md",
+      "depends_on": [
+        "vault:1",
+        "vault:3",
+        "vault:4",
+        "vault:5"
+      ],
+      "effort": "high",
+      "model_tier": "top",
+      "files": {
+        "create": [],
+        "modify": [
+          "contracts/vault/src/lib.rs"
+        ],
+        "test": [
+          "contracts/vault/src/test_auth.rs"
+        ]
+      },
+      "provides": [],
+      "requires": [
+        "pub fn shares_of(env: Env, user: Address) -> i128",
+        "pub fn total_assets(env: Env) -> i128",
+        "pub fn deposit(env: Env, from: Address, amount: i128) -> Result<i128, VaultError>",
+        "pub fn clawback_holder(env: Env, user: Address, amount: i128) -> Result<i128, VaultError>"
+      ],
+      "gate": {
+        "run": "cargo test -p clawback-vault test_auth::",
+        "expect": "test result: ok. 4 passed; 0 failed"
+      },
+      "commit": "test(vault): pin the clawback authorization tree",
+      "human_gate": false,
+      "allow_empty": false,
+      "status": "pending"
+    },
+    {
+      "id": "vault:7",
+      "subsystem": "vault",
+      "title": "Lint and release wasm build",
+      "plan": "docs/superpowers/plans/2026-12-17-vault.md",
+      "depends_on": [
+        "vault:6"
+      ],
+      "effort": "low",
+      "model_tier": "fast",
+      "files": {
+        "create": [],
+        "modify": [],
+        "test": []
+      },
+      "provides": [
+        "target/wasm32v1-none/release/clawback_vault.wasm"
+      ],
+      "requires": [],
+      "gate": {
+        "run": "stellar contract build --package clawback-vault",
+        "expect": "Build Complete"
+      },
+      "commit": "chore(vault): lint-clean release wasm build",
+      "human_gate": false,
+      "allow_empty": true,
+      "status": "pending"
+    },
+    {
+      "id": "demo:1",
+      "subsystem": "demo",
+      "title": "Workspace scaffold and config",
+      "plan": "docs/superpowers/plans/2026-12-17-demo.md",
+      "depends_on": [
+        "vault:1"
+      ],
+      "effort": "low",
+      "model_tier": "standard",
+      "files": {
+        "create": [
+          "package.json",
+          "pnpm-workspace.yaml",
+          "demo/package.json",
+          "demo/tsconfig.json",
+          "demo/src/config.ts",
+          "pnpm-lock.yaml"
+        ],
+        "modify": [],
+        "test": [
+          "demo/test/config.test.ts"
+        ]
+      },
+      "provides": [
+        "export interface Config { rpcUrl: string; horizonUrl: string; passphrase: string; repoRoot: string; wasmPath: string; recordPath: string; pollLimit: number; pollIntervalMs: number }",
+        "export function loadConfig(env: Record<string, string | undefined> = process.env, repoRoot: string = REPO_ROOT): Config",
+        "\"demo\": \"pnpm build:wasm && pnpm --filter clawback-vault-demo start\"",
+        "\"build:wasm\": \"stellar contract build --package clawback-vault\""
+      ],
+      "requires": [],
+      "gate": {
+        "run": "pnpm --filter clawback-vault-demo exec vitest run test/config.test.ts",
+        "expect": "Tests  5 passed (5)"
+      },
+      "commit": "feat(demo): pnpm workspace, demo package and testnet config",
+      "human_gate": false,
+      "allow_empty": false,
+      "status": "pending"
+    },
+    {
+      "id": "demo:2",
+      "subsystem": "demo",
+      "title": "Chain interface and errors",
+      "plan": "docs/superpowers/plans/2026-12-17-demo.md",
+      "depends_on": [
+        "demo:1"
+      ],
+      "effort": "low",
+      "model_tier": "standard",
+      "files": {
+        "create": [
+          "demo/src/chain.ts",
+          "demo/src/errors.ts"
+        ],
+        "modify": [],
+        "test": [
+          "demo/test/errors.test.ts"
+        ]
+      },
+      "provides": [
+        "export type Label = \"issuer\" | \"A\" | \"B\";",
+        "export interface ContractEvent { contractId: string; topics: string[]; data: Record<string, string> }",
+        "export interface TxResult { hash: string; returnValue?: bigint; events: ContractEvent[] }",
+        "export interface Chain { newAccount(label: Label): Promise<string>; setClawbackFlags(issuer: string): Promise<TxResult>; issuerFlags(issuer: string): Promise<{ revocable: boolean; clawback: boolean }>; deploySac(issuer: string): Promise<{ sac: string; tx: TxResult }>; trust(holder: string): Promise<TxResult>; pay(to: string, amount: bigint): Promise<TxResult>; deployVault(): Promise<{ vault: string; uploadTx: TxResult; deployTx: TxResult }>; deposit(from: string, amount: bigint): Promise<TxResult>; withdraw(owner: string, shares: bigint): Promise<TxResult>; clawbackHolder(user: string, amount: bigint): Promise<TxResult>; sacClawback(from: string, amount: bigint): Promise<TxResult>; reconcile(): Promise<TxResult>; sharesOf(user: string): Promise<bigint>; assetsOf(user: string): Promise<bigint>; balance(holder: string): Promise<bigint> }",
+        "export type ChainErrorKind = \"vault\" | \"sac\" | \"tx\" | \"fund\" | \"order\";",
+        "export class ChainError extends Error { readonly kind: ChainErrorKind; readonly code?: number; readonly hash?: string; readonly hint?: string; constructor(init: ChainErrorInit) }",
+        "export interface ChainErrorInit { kind: ChainErrorKind; message: string; code?: number; hash?: string; hint?: string }",
+        "export class DemoStop extends Error { readonly step: string; readonly reason: string; readonly hint?: string; constructor(step: string, reason: string, hint?: string) }",
+        "export function stopFrom(step: string, err: unknown): DemoStop",
+        "export function sacErrorHint(code: number): string | undefined"
+      ],
+      "requires": [],
+      "gate": {
+        "run": "pnpm --filter clawback-vault-demo exec vitest run test/errors.test.ts",
+        "expect": "Tests  8 passed (8)"
+      },
+      "commit": "feat(demo): Chain interface, ChainError and DemoStop",
+      "human_gate": false,
+      "allow_empty": false,
+      "status": "pending"
+    },
+    {
+      "id": "demo:3",
+      "subsystem": "demo",
+      "title": "Run record and report",
+      "plan": "docs/superpowers/plans/2026-12-17-demo.md",
+      "depends_on": [
+        "demo:2"
+      ],
+      "effort": "low",
+      "model_tier": "standard",
+      "files": {
+        "create": [
+          "demo/src/record.ts",
+          "demo/src/report.ts"
+        ],
+        "modify": [],
+        "test": [
+          "demo/test/record.test.ts"
+        ]
+      },
+      "provides": [
+        "export interface RunRecord { network: \"testnet\"; startedAt: string; finishedAt?: string; status: \"running\" | \"complete\" | \"stopped\"; stoppedAt?: { step: string; reason: string; hint?: string }; accounts: { issuer?: string; A?: string; B?: string }; contracts: { sac?: string; vault?: string }; steps: { name: string; txHash?: string; returnValue?: string; events?: ContractEvent[] }[]; figures: { label: string; A: Position; B: Position }[]; checks: { name: string; expected: string; actual: string; pass: boolean }[] }",
+        "export function newRecord(now: Date): RunRecord",
+        "export async function writeRecord(path: string, record: RunRecord): Promise<void>",
+        "export const UNITS_PER_TOKEN = 10_000_000n;",
+        "export function stepLine(step: { name: string; txHash?: string }, horizonUrl: string): string",
+        "export function figuresTable(record: RunRecord): string"
+      ],
+      "requires": [
+        "export interface ContractEvent { contractId: string; topics: string[]; data: Record<string, string> }"
+      ],
+      "gate": {
+        "run": "pnpm --filter clawback-vault-demo exec vitest run test/record.test.ts",
+        "expect": "Tests  5 passed (5)"
+      },
+      "commit": "feat(demo): run record and before/after report",
+      "human_gate": false,
+      "allow_empty": false,
+      "status": "pending"
+    },
+    {
+      "id": "demo:4",
+      "subsystem": "demo",
+      "title": "Scenario against an in-memory chain",
+      "plan": "docs/superpowers/plans/2026-12-17-demo.md",
+      "depends_on": [
+        "demo:2",
+        "demo:3"
+      ],
+      "effort": "high",
+      "model_tier": "standard",
+      "files": {
+        "create": [
+          "demo/src/scenario.ts"
+        ],
+        "modify": [],
+        "test": [
+          "demo/test/scenario.test.ts",
+          "demo/test/fakeChain.ts"
+        ]
+      },
+      "provides": [
+        "export async function runScenario(chain: Chain, record: RunRecord, onStep: (step: StepEntry) => void = () => {}): Promise<void>",
+        "export type StepEntry = RunRecord[\"steps\"][number];",
+        "export class FakeChain implements Chain { constructor(options: FakeOptions = {}) }",
+        "export interface FakeOptions { flags?: { revocable: boolean; clawback: boolean }; clawbackHolderError?: ChainError }"
+      ],
+      "requires": [
+        "export type Label = \"issuer\" | \"A\" | \"B\";",
+        "export interface ContractEvent { contractId: string; topics: string[]; data: Record<string, string> }",
+        "export interface TxResult { hash: string; returnValue?: bigint; events: ContractEvent[] }",
+        "export interface Chain { newAccount(label: Label): Promise<string>; setClawbackFlags(issuer: string): Promise<TxResult>; issuerFlags(issuer: string): Promise<{ revocable: boolean; clawback: boolean }>; deploySac(issuer: string): Promise<{ sac: string; tx: TxResult }>; trust(holder: string): Promise<TxResult>; pay(to: string, amount: bigint): Promise<TxResult>; deployVault(): Promise<{ vault: string; uploadTx: TxResult; deployTx: TxResult }>; deposit(from: string, amount: bigint): Promise<TxResult>; withdraw(owner: string, shares: bigint): Promise<TxResult>; clawbackHolder(user: string, amount: bigint): Promise<TxResult>; sacClawback(from: string, amount: bigint): Promise<TxResult>; reconcile(): Promise<TxResult>; sharesOf(user: string): Promise<bigint>; assetsOf(user: string): Promise<bigint>; balance(holder: string): Promise<bigint> }",
+        "export type ChainErrorKind = \"vault\" | \"sac\" | \"tx\" | \"fund\" | \"order\";",
+        "export class ChainError extends Error { readonly kind: ChainErrorKind; readonly code?: number; readonly hash?: string; readonly hint?: string; constructor(init: ChainErrorInit) }",
+        "export interface ChainErrorInit { kind: ChainErrorKind; message: string; code?: number; hash?: string; hint?: string }",
+        "export class DemoStop extends Error { readonly step: string; readonly reason: string; readonly hint?: string; constructor(step: string, reason: string, hint?: string) }",
+        "export function stopFrom(step: string, err: unknown): DemoStop",
+        "export interface RunRecord { network: \"testnet\"; startedAt: string; finishedAt?: string; status: \"running\" | \"complete\" | \"stopped\"; stoppedAt?: { step: string; reason: string; hint?: string }; accounts: { issuer?: string; A?: string; B?: string }; contracts: { sac?: string; vault?: string }; steps: { name: string; txHash?: string; returnValue?: string; events?: ContractEvent[] }[]; figures: { label: string; A: Position; B: Position }[]; checks: { name: string; expected: string; actual: string; pass: boolean }[] }",
+        "export function newRecord(now: Date): RunRecord"
+      ],
+      "gate": {
+        "run": "pnpm --filter clawback-vault-demo exec vitest run test/scenario.test.ts",
+        "expect": "Tests  5 passed (5)"
+      },
+      "commit": "feat(demo): scenario with money shot, fallback and nine checks",
+      "human_gate": false,
+      "allow_empty": false,
+      "status": "pending"
+    },
+    {
+      "id": "demo:5",
+      "subsystem": "demo",
+      "title": "Run entry that always writes the record",
+      "plan": "docs/superpowers/plans/2026-12-17-demo.md",
+      "depends_on": [
+        "demo:1",
+        "demo:2",
+        "demo:3",
+        "demo:4"
+      ],
+      "effort": "medium",
+      "model_tier": "standard",
+      "files": {
+        "create": [
+          "demo/src/main.ts"
+        ],
+        "modify": [],
+        "test": [
+          "demo/test/main.test.ts"
+        ]
+      },
+      "provides": [
+        "export async function run(chain: Chain, config: Config, print: (line: string) => void = console.log, now: () => Date = () => new Date()): Promise<number>"
+      ],
+      "requires": [
+        "export interface Config { rpcUrl: string; horizonUrl: string; passphrase: string; repoRoot: string; wasmPath: string; recordPath: string; pollLimit: number; pollIntervalMs: number }",
+        "export function loadConfig(env: Record<string, string | undefined> = process.env, repoRoot: string = REPO_ROOT): Config",
+        "export interface Chain { newAccount(label: Label): Promise<string>; setClawbackFlags(issuer: string): Promise<TxResult>; issuerFlags(issuer: string): Promise<{ revocable: boolean; clawback: boolean }>; deploySac(issuer: string): Promise<{ sac: string; tx: TxResult }>; trust(holder: string): Promise<TxResult>; pay(to: string, amount: bigint): Promise<TxResult>; deployVault(): Promise<{ vault: string; uploadTx: TxResult; deployTx: TxResult }>; deposit(from: string, amount: bigint): Promise<TxResult>; withdraw(owner: string, shares: bigint): Promise<TxResult>; clawbackHolder(user: string, amount: bigint): Promise<TxResult>; sacClawback(from: string, amount: bigint): Promise<TxResult>; reconcile(): Promise<TxResult>; sharesOf(user: string): Promise<bigint>; assetsOf(user: string): Promise<bigint>; balance(holder: string): Promise<bigint> }",
+        "export class DemoStop extends Error { readonly step: string; readonly reason: string; readonly hint?: string; constructor(step: string, reason: string, hint?: string) }",
+        "export function stopFrom(step: string, err: unknown): DemoStop",
+        "export interface RunRecord { network: \"testnet\"; startedAt: string; finishedAt?: string; status: \"running\" | \"complete\" | \"stopped\"; stoppedAt?: { step: string; reason: string; hint?: string }; accounts: { issuer?: string; A?: string; B?: string }; contracts: { sac?: string; vault?: string }; steps: { name: string; txHash?: string; returnValue?: string; events?: ContractEvent[] }[]; figures: { label: string; A: Position; B: Position }[]; checks: { name: string; expected: string; actual: string; pass: boolean }[] }",
+        "export function newRecord(now: Date): RunRecord",
+        "export async function writeRecord(path: string, record: RunRecord): Promise<void>",
+        "export function stepLine(step: { name: string; txHash?: string }, horizonUrl: string): string",
+        "export function figuresTable(record: RunRecord): string",
+        "export async function runScenario(chain: Chain, record: RunRecord, onStep: (step: StepEntry) => void = () => {}): Promise<void>",
+        "export type StepEntry = RunRecord[\"steps\"][number];",
+        "export class FakeChain implements Chain { constructor(options: FakeOptions = {}) }",
+        "export interface FakeOptions { flags?: { revocable: boolean; clawback: boolean }; clawbackHolderError?: ChainError }"
+      ],
+      "gate": {
+        "run": "pnpm --filter clawback-vault-demo exec vitest run test/main.test.ts",
+        "expect": "Tests  2 passed (2)"
+      },
+      "commit": "feat(demo): run() writes the record and returns the exit code",
+      "human_gate": false,
+      "allow_empty": false,
+      "status": "pending"
+    },
+    {
+      "id": "demo:6",
+      "subsystem": "demo",
+      "title": "Soroban send path and accounts",
+      "plan": "docs/superpowers/plans/2026-12-17-demo.md",
+      "depends_on": [
+        "demo:1",
+        "demo:2"
+      ],
+      "effort": "high",
+      "model_tier": "top",
+      "files": {
+        "create": [
+          "demo/src/soroban.ts",
+          "demo/src/accounts.ts"
+        ],
+        "modify": [],
+        "test": [
+          "demo/test/soroban.test.ts",
+          "demo/test/accounts.test.ts"
+        ]
+      },
+      "provides": [
+        "export interface RpcLike { getAccount(address: string): Promise<Account>; simulateTransaction(tx: Transaction): Promise<rpc.Api.SimulateTransactionResponse>; sendTransaction(tx: Transaction): Promise<rpc.Api.SendTransactionResponse>; getTransaction(hash: string): Promise<rpc.Api.GetTransactionResponse> }",
+        "export interface HorizonLike { submitTransaction(tx: Transaction): Promise<{ hash: string }> }",
+        "export type Sleep = (ms: number) => Promise<void>;",
+        "export const realSleep: Sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));",
+        "export async function invoke(server: RpcLike, config: Config, signer: Keypair, op: xdr.Operation, target: Target, sleep: Sleep = realSleep): Promise<TxResult>",
+        "export async function invokeRaw(server: RpcLike, config: Config, signer: Keypair, op: xdr.Operation, target: Target, sleep: Sleep = realSleep): Promise<{ tx: TxResult; retval?: xdr.ScVal }>",
+        "export async function view(server: RpcLike, config: Config, source: string, op: xdr.Operation, target: Target): Promise<bigint>",
+        "export async function submitClassic(horizon: HorizonLike, tx: Transaction): Promise<TxResult>",
+        "export type Target = \"vault\" | \"sac\";",
+        "export interface FunderLike { fundAddress(address: string): Promise<unknown> }",
+        "export function newKeypair(): Keypair",
+        "export async function fundAccount(funder: FunderLike, publicKey: string, sleep: Sleep = realSleep): Promise<void>"
+      ],
+      "requires": [
+        "export interface Config { rpcUrl: string; horizonUrl: string; passphrase: string; repoRoot: string; wasmPath: string; recordPath: string; pollLimit: number; pollIntervalMs: number }",
+        "export interface ContractEvent { contractId: string; topics: string[]; data: Record<string, string> }",
+        "export interface TxResult { hash: string; returnValue?: bigint; events: ContractEvent[] }",
+        "export type ChainErrorKind = \"vault\" | \"sac\" | \"tx\" | \"fund\" | \"order\";",
+        "export class ChainError extends Error { readonly kind: ChainErrorKind; readonly code?: number; readonly hash?: string; readonly hint?: string; constructor(init: ChainErrorInit) }",
+        "export interface ChainErrorInit { kind: ChainErrorKind; message: string; code?: number; hash?: string; hint?: string }",
+        "export function sacErrorHint(code: number): string | undefined"
+      ],
+      "gate": {
+        "run": "pnpm --filter clawback-vault-demo exec vitest run test/soroban.test.ts test/accounts.test.ts",
+        "expect": "Tests  13 passed (13)"
+      },
+      "commit": "feat(demo): Soroban simulate-send-poll path and friendbot funding",
+      "human_gate": false,
+      "allow_empty": false,
+      "status": "pending"
+    },
+    {
+      "id": "demo:7",
+      "subsystem": "demo",
+      "title": "Asset and vault operation builders",
+      "plan": "docs/superpowers/plans/2026-12-17-demo.md",
+      "depends_on": [
+        "demo:3",
+        "vault:1",
+        "vault:3",
+        "vault:4",
+        "vault:5"
+      ],
+      "effort": "medium",
+      "model_tier": "standard",
+      "files": {
+        "create": [
+          "demo/src/asset.ts",
+          "demo/src/vault.ts"
+        ],
+        "modify": [],
+        "test": [
+          "demo/test/builders.test.ts"
+        ]
+      },
+      "provides": [
+        "export interface FlagReader { loadAccount(id: string): Promise<{ flags: { auth_revocable: boolean; auth_clawback_enabled: boolean } }> }",
+        "export async function readIssuerFlags(horizon: FlagReader, issuer: string): Promise<{ revocable: boolean; clawback: boolean }>",
+        "export function sacId(issuer: string, passphrase: string): string",
+        "export function setFlagsTx(issuer: Account, passphrase: string): Transaction",
+        "export function trustTx(holder: Account, issuer: string, passphrase: string): Transaction",
+        "export function paymentTx(issuer: Account, to: string, units: bigint, passphrase: string): Transaction",
+        "export function deploySacOp(issuer: string): xdr.Operation",
+        "export function sacClawbackOp(sac: string, from: string, units: bigint): xdr.Operation",
+        "export function balanceOp(sac: string, holder: string): xdr.Operation",
+        "export function wasmHash(wasm: Uint8Array): Uint8Array",
+        "export function uploadWasmOp(wasm: Uint8Array): xdr.Operation",
+        "export function deployVaultOp(issuer: string, hash: Uint8Array, sac: string, salt: Uint8Array): xdr.Operation",
+        "export type VaultFunction = | \"deposit\" | \"withdraw\" | \"clawback_holder\" | \"reconcile\" | \"shares_of\" | \"assets_of\" | \"total_shares\" | \"total_assets\";",
+        "export function vaultCallOp(vault: string, fn: VaultFunction, args: xdr.ScVal[]): xdr.Operation",
+        "export const addressArg = (a: string): xdr.ScVal => new Address(a).toScVal();",
+        "export const i128Arg = (n: bigint): xdr.ScVal => nativeToScVal(n, { type: \"i128\" });"
+      ],
+      "requires": [
+        "pub fn __constructor(env: Env, asset: Address, issuer: Address)",
+        "pub fn shares_of(env: Env, user: Address) -> i128",
+        "pub fn reconcile(env: Env) -> i128",
+        "pub fn assets_of(env: Env, user: Address) -> Result<i128, VaultError>",
+        "pub fn total_assets(env: Env) -> i128",
+        "pub fn deposit(env: Env, from: Address, amount: i128) -> Result<i128, VaultError>",
+        "pub fn withdraw(env: Env, owner: Address, shares: i128) -> Result<i128, VaultError>",
+        "pub fn clawback_holder(env: Env, user: Address, amount: i128) -> Result<i128, VaultError>",
+        "export const UNITS_PER_TOKEN = 10_000_000n;"
+      ],
+      "gate": {
+        "run": "pnpm --filter clawback-vault-demo exec vitest run test/builders.test.ts",
+        "expect": "Tests  8 passed (8)"
+      },
+      "commit": "feat(demo): classic asset, SAC and vault operation builders",
+      "human_gate": false,
+      "allow_empty": false,
+      "status": "pending"
+    },
+    {
+      "id": "demo:8",
+      "subsystem": "demo",
+      "title": "Testnet chain and the demo entry point",
+      "plan": "docs/superpowers/plans/2026-12-17-demo.md",
+      "depends_on": [
+        "demo:1",
+        "demo:2",
+        "demo:5",
+        "demo:6",
+        "demo:7"
+      ],
+      "effort": "high",
+      "model_tier": "top",
+      "files": {
+        "create": [
+          "demo/src/testnet.ts"
+        ],
+        "modify": [
+          "demo/src/main.ts"
+        ],
+        "test": [
+          "demo/test/testnet.test.ts"
+        ]
+      },
+      "provides": [
+        "export function createTestnetChain(config: Config, deps: TestnetDeps = defaultDeps(config)): Chain",
+        "process.exitCode = await run(createTestnetChain(config), config);"
+      ],
+      "requires": [
+        "export interface Config { rpcUrl: string; horizonUrl: string; passphrase: string; repoRoot: string; wasmPath: string; recordPath: string; pollLimit: number; pollIntervalMs: number }",
+        "export function loadConfig(env: Record<string, string | undefined> = process.env, repoRoot: string = REPO_ROOT): Config",
+        "export type Label = \"issuer\" | \"A\" | \"B\";",
+        "export interface TxResult { hash: string; returnValue?: bigint; events: ContractEvent[] }",
+        "export interface Chain { newAccount(label: Label): Promise<string>; setClawbackFlags(issuer: string): Promise<TxResult>; issuerFlags(issuer: string): Promise<{ revocable: boolean; clawback: boolean }>; deploySac(issuer: string): Promise<{ sac: string; tx: TxResult }>; trust(holder: string): Promise<TxResult>; pay(to: string, amount: bigint): Promise<TxResult>; deployVault(): Promise<{ vault: string; uploadTx: TxResult; deployTx: TxResult }>; deposit(from: string, amount: bigint): Promise<TxResult>; withdraw(owner: string, shares: bigint): Promise<TxResult>; clawbackHolder(user: string, amount: bigint): Promise<TxResult>; sacClawback(from: string, amount: bigint): Promise<TxResult>; reconcile(): Promise<TxResult>; sharesOf(user: string): Promise<bigint>; assetsOf(user: string): Promise<bigint>; balance(holder: string): Promise<bigint> }",
+        "export type ChainErrorKind = \"vault\" | \"sac\" | \"tx\" | \"fund\" | \"order\";",
+        "export class ChainError extends Error { readonly kind: ChainErrorKind; readonly code?: number; readonly hash?: string; readonly hint?: string; constructor(init: ChainErrorInit) }",
+        "export interface ChainErrorInit { kind: ChainErrorKind; message: string; code?: number; hash?: string; hint?: string }",
+        "export async function run(chain: Chain, config: Config, print: (line: string) => void = console.log, now: () => Date = () => new Date()): Promise<number>",
+        "export interface RpcLike { getAccount(address: string): Promise<Account>; simulateTransaction(tx: Transaction): Promise<rpc.Api.SimulateTransactionResponse>; sendTransaction(tx: Transaction): Promise<rpc.Api.SendTransactionResponse>; getTransaction(hash: string): Promise<rpc.Api.GetTransactionResponse> }",
+        "export interface HorizonLike { submitTransaction(tx: Transaction): Promise<{ hash: string }> }",
+        "export type Sleep = (ms: number) => Promise<void>;",
+        "export const realSleep: Sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));",
+        "export async function invoke(server: RpcLike, config: Config, signer: Keypair, op: xdr.Operation, target: Target, sleep: Sleep = realSleep): Promise<TxResult>",
+        "export async function invokeRaw(server: RpcLike, config: Config, signer: Keypair, op: xdr.Operation, target: Target, sleep: Sleep = realSleep): Promise<{ tx: TxResult; retval?: xdr.ScVal }>",
+        "export async function view(server: RpcLike, config: Config, source: string, op: xdr.Operation, target: Target): Promise<bigint>",
+        "export async function submitClassic(horizon: HorizonLike, tx: Transaction): Promise<TxResult>",
+        "export type Target = \"vault\" | \"sac\";",
+        "export interface FunderLike { fundAddress(address: string): Promise<unknown> }",
+        "export function newKeypair(): Keypair",
+        "export async function fundAccount(funder: FunderLike, publicKey: string, sleep: Sleep = realSleep): Promise<void>",
+        "export interface FlagReader { loadAccount(id: string): Promise<{ flags: { auth_revocable: boolean; auth_clawback_enabled: boolean } }> }",
+        "export async function readIssuerFlags(horizon: FlagReader, issuer: string): Promise<{ revocable: boolean; clawback: boolean }>",
+        "export function sacId(issuer: string, passphrase: string): string",
+        "export function setFlagsTx(issuer: Account, passphrase: string): Transaction",
+        "export function trustTx(holder: Account, issuer: string, passphrase: string): Transaction",
+        "export function paymentTx(issuer: Account, to: string, units: bigint, passphrase: string): Transaction",
+        "export function deploySacOp(issuer: string): xdr.Operation",
+        "export function sacClawbackOp(sac: string, from: string, units: bigint): xdr.Operation",
+        "export function balanceOp(sac: string, holder: string): xdr.Operation",
+        "export function wasmHash(wasm: Uint8Array): Uint8Array",
+        "export function uploadWasmOp(wasm: Uint8Array): xdr.Operation",
+        "export function deployVaultOp(issuer: string, hash: Uint8Array, sac: string, salt: Uint8Array): xdr.Operation",
+        "export type VaultFunction = | \"deposit\" | \"withdraw\" | \"clawback_holder\" | \"reconcile\" | \"shares_of\" | \"assets_of\" | \"total_shares\" | \"total_assets\";",
+        "export function vaultCallOp(vault: string, fn: VaultFunction, args: xdr.ScVal[]): xdr.Operation",
+        "export const addressArg = (a: string): xdr.ScVal => new Address(a).toScVal();",
+        "export const i128Arg = (n: bigint): xdr.ScVal => nativeToScVal(n, { type: \"i128\" });"
+      ],
+      "gate": {
+        "run": "pnpm --filter clawback-vault-demo check",
+        "expect": "Tests  50 passed (50)"
+      },
+      "commit": "feat(demo): testnet Chain and pnpm demo entry point",
+      "human_gate": false,
+      "allow_empty": false,
+      "status": "pending"
+    },
+    {
+      "id": "demo:9",
+      "subsystem": "demo",
+      "title": "Testnet run (human-gated)",
+      "plan": "docs/superpowers/plans/2026-12-17-demo.md",
+      "depends_on": [
+        "demo:1",
+        "demo:8",
+        "vault:7"
+      ],
+      "effort": "medium",
+      "model_tier": "top",
+      "files": {
+        "create": [
+          "demo-output/record.json"
+        ],
+        "modify": [],
+        "test": []
+      },
+      "provides": [
+        "demo-output/record.json"
+      ],
+      "requires": [
+        "target/wasm32v1-none/release/clawback_vault.wasm",
+        "\"demo\": \"pnpm build:wasm && pnpm --filter clawback-vault-demo start\"",
+        "\"build:wasm\": \"stellar contract build --package clawback-vault\"",
+        "export function createTestnetChain(config: Config, deps: TestnetDeps = defaultDeps(config)): Chain",
+        "process.exitCode = await run(createTestnetChain(config), config);"
+      ],
+      "gate": {
+        "run": "node -e \"const r=require('./demo-output/record.json');process.stdout.write([r.status==='complete',r.checks.length===9,r.checks.every(c=>c.pass)].every(Boolean)?'PASS':'FAIL')\"",
+        "expect": "PASS"
+      },
+      "commit": "chore(demo): record the testnet run",
+      "human_gate": true,
+      "gate_profile": "deploy",
+      "allow_empty": false,
+      "status": "pending"
+    },
+    {
+      "id": "demo:10",
+      "subsystem": "demo",
+      "title": "README",
+      "plan": "docs/superpowers/plans/2026-12-17-demo.md",
+      "depends_on": [
+        "demo:8",
+        "vault:7"
+      ],
+      "effort": "medium",
+      "model_tier": "standard",
+      "files": {
+        "create": [
+          "README.md"
+        ],
+        "modify": [],
+        "test": []
+      },
+      "provides": [],
+      "requires": [],
+      "gate": {
+        "run": "$want = @('# Clawback-Aware Vault','## Demo','## What it does','## Quickstart','## Built at Stellar Hacks: Full Orbit','## Contract addresses','## How it works','## Security notes','## Build & test','## Deploy','## How to run','## Roadmap','## License'); $stamp = '<!-- readme-schema: R2-contract-protocol v1 + event-overlay -->'; $lines = Get-Content README.md -Encoding UTF8; $inFence = $false; $got = foreach ($l in $lines) { if ($l -match '^\\x60{3}') { $inFence = -not $inFence } elseif (-not $inFence -and $l -cmatch '^#{1,2} ') { $l } }; $ok = ($got.Count -eq $want.Count); if ($ok) { for ($i = 0; $i -lt $want.Count; $i++) { if ($got[$i] -cne $want[$i]) { $ok = $false } } }; if ($ok -and ($lines[0] -ceq $stamp)) { 'PASS' } else { 'FAIL' }",
+        "expect": "PASS"
+      },
+      "commit": "docs: README in schema R2-contract-protocol v1 with the How to run overlay",
+      "human_gate": false,
+      "allow_empty": false,
+      "status": "pending"
+    }
+  ]
+}

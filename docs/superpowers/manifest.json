@@ -1,0 +1,81 @@
+{
+  "project": "clawback-aware-vault",
+  "spec": "docs/superpowers/specs/2026-12-23-clawback-aware-vault-as-built-design.md",
+  "subsystems": [
+    "verify"
+  ],
+  "tasks": [
+    {
+      "id": "verify:1",
+      "subsystem": "verify",
+      "title": "Check SDK and web TypeScript",
+      "plan": "docs/superpowers/plans/2026-12-23-clawback-aware-vault-verification.md",
+      "depends_on": [],
+      "effort": "low",
+      "model_tier": "fast",
+      "files": {
+        "create": [],
+        "modify": [],
+        "test": []
+      },
+      "provides": [],
+      "requires": [],
+      "gate": {
+        "run": "pnpm typecheck && node -e \"console.log('PASS_TYPECHECK')\"",
+        "expect": "PASS_TYPECHECK"
+      },
+      "commit": "docs: record clawback-aware-vault verification 1",
+      "human_gate": false,
+      "allow_empty": true,
+      "status": "pending"
+    },
+    {
+      "id": "verify:2",
+      "subsystem": "verify",
+      "title": "Run SDK and web unit suite",
+      "plan": "docs/superpowers/plans/2026-12-23-clawback-aware-vault-verification.md",
+      "depends_on": [],
+      "effort": "low",
+      "model_tier": "fast",
+      "files": {
+        "create": [],
+        "modify": [],
+        "test": []
+      },
+      "provides": [],
+      "requires": [],
+      "gate": {
+        "run": "pnpm test && node -e \"console.log('PASS_WORKSPACE_TESTS')\"",
+        "expect": "PASS_WORKSPACE_TESTS"
+      },
+      "commit": "docs: record clawback-aware-vault verification 2",
+      "human_gate": false,
+      "allow_empty": true,
+      "status": "pending"
+    },
+    {
+      "id": "verify:3",
+      "subsystem": "verify",
+      "title": "Build the static web release",
+      "plan": "docs/superpowers/plans/2026-12-23-clawback-aware-vault-verification.md",
+      "depends_on": [],
+      "effort": "low",
+      "model_tier": "fast",
+      "files": {
+        "create": [],
+        "modify": [],
+        "test": []
+      },
+      "provides": [],
+      "requires": [],
+      "gate": {
+        "run": "pnpm build && node -e \"console.log('PASS_WEB_BUILD')\"",
+        "expect": "PASS_WEB_BUILD"
+      },
+      "commit": "docs: record clawback-aware-vault verification 3",
+      "human_gate": false,
+      "allow_empty": true,
+      "status": "pending"
+    }
+  ]
+}

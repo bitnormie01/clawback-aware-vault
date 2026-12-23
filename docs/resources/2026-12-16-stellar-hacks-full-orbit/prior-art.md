@@ -1,0 +1,4 @@
+# Prior art — project-specific published comparisons
+Historical comparison outcome: narrow lose (L W L T: Working product loss, Innovation win, Market fit loss, Code quality tie); NOT PASS.
+XRPL VaultClawback (https://xrpl.org/docs/references/protocol/transactions/types/vaultclawback) offers native per-holder semantics. Current product demonstrates this cooperative pattern on Stellar and a specific freeze/log UX; it still needs issuer cooperation unlike native semantics. Existing deployment evidence improves working product, but no independent evidence of market-fit parity or superiority.
+This is a current evidence-bound comparison recheck, not a new independent gate approval. Public README contains detailed source URLs; no private candidate field or fresh comprehensive market search included.
