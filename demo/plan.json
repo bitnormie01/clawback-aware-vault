@@ -1,0 +1,84 @@
+{
+  "title": "Clawback-Aware Vault",
+  "baseUrl": "https://bitnormie01.github.io/clawback-aware-vault/",
+  "viewport": {
+    "width": 1360,
+    "height": 765
+  },
+  "layout": "framed",
+  "targetSeconds": 90,
+  "disclosures": [
+    "Public Stellar Testnet examples and prior results",
+    "synthetic voice Kokoro af_heart",
+    "no sped-up footage"
+  ],
+  "scenes": [
+    {
+      "id": "s0",
+      "title": "Clawback-Aware Vault",
+      "minSeconds": 5.3,
+      "retakes": 3,
+      "sentences": [
+        "Two people share a vault, but only one faces a clawback."
+      ]
+    },
+    {
+      "id": "s1",
+      "title": "Two equal deposits",
+      "minSeconds": 19.2,
+      "retakes": 3,
+      "sentences": [
+        "Imagine Alice and Bob each deposit a thousand units of the same asset.",
+        "The issuer needs to recover Alice’s funds.",
+        "Inside a pooled vault, the issuer sees a single balance.",
+        "How can Bob tell whether his own savings are intact?"
+      ]
+    },
+    {
+      "id": "s2",
+      "title": "Bob withdraws in full",
+      "minSeconds": 24.5,
+      "retakes": 3,
+      "sentences": [
+        "Here are the transactions from the recorded Stellar Testnet run.",
+        "First the issuer freezes Alice’s shares.",
+        "Then the issuer takes back her assets through the vault.",
+        "Now look at the next receipt, where Bob withdraws his entire thousand.",
+        "That final withdrawal tests what Bob could actually get back after the loss."
+      ]
+    },
+    {
+      "id": "s3",
+      "title": "Whose shares disappear?",
+      "minSeconds": 19.7,
+      "retakes": 3,
+      "sentences": [
+        "The vault burns the shares belonging to the targeted holder.",
+        "That keeps the remaining shares backed by the remaining assets.",
+        "An attribution log records who absorbed the loss.",
+        "A reviewer can compare that entry with the issuer action and Bob’s withdrawal."
+      ]
+    },
+    {
+      "id": "s4",
+      "title": "Where protection ends",
+      "minSeconds": 13.5,
+      "retakes": 3,
+      "sentences": [
+        "This depends on the issuer using the vault’s recovery path.",
+        "A direct clawback against the pool bypasses that accounting.",
+        "Check the issuer arrangement before relying on this design."
+      ]
+    },
+    {
+      "id": "s5",
+      "title": "Try it yourself",
+      "minSeconds": 5.8,
+      "retakes": 3,
+      "sentences": [
+        "The repository links the contract, its tests and the original transaction list."
+      ]
+    }
+  ],
+  "generatedFrom": "docs/demo/2026-12-24-demo-script.md@sha256:f9aad86544363c7ff35d91e584c82136a932a46ee17c43371caad4daccbd2c56"
+}
